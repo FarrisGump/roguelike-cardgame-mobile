@@ -7,12 +7,12 @@ signal arrived(id: int)
 
 const INK := Color("1b1733")
 const ICONS := {   # 7x7: x = ink, w = shine, a = type light, d = type dark
-	"fight": [".....ww", "....wwx", "...wwx.", "d.wwx..", ".dxx...", ".xdd...", "x..d..."],
-	"elite": ["w.....w", "xw...wx", "xxxxxxx", "xaxxxax", "xxxxxxx", ".x.x.x.", ".xxxxx."],
-	"event": ["..xxx..", ".xw.xx.", "....xx.", "...xx..", "...x...", ".......", "..axa.."],
-	"shop": ["d.....d", ".dxxxd.", "..xxx..", ".xxwxx.", "xxw.wxx", "xxxwxxx", ".xxxxx."],
-	"rest": ["...w...", "..xxx..", "w.xxx.w", "xx.x.xx", "xxx.xxx", ".xxxxx.", "..ddd.."],
-	"treasure": [".xxxxx.", "xwwwwwx", "xxxxxxx", "...a...", "xxxaxxx", "xxx.xxx", "xxxxxxx"],
+	"fight": [".....xw", "....xwx", "...xwx.", "x.xwx..", ".xxx...", ".xx....", "x..x..."],
+	"elite": ["x.....x", "xx...xx", ".xxxxx.", ".x.x.x.", ".xxxxx.", "..x.x..", "..xxx.."],
+	"event": ["..xxx..", ".xx.xx.", "....xx.", "...xx..", "...x...", ".......", "...x..."],
+	"shop": ["..xxx..", ".xwaax.", "xxxxxxx", ".xaaax.", "..xax..", "...x...", "......."],
+	"rest": ["a.xxx.a", "..xwx..", "xxxwdxx", "xwwwwdx", "xxxwdxx", "..xdx..", "a.xxx.a"],
+	"treasure": ["..xxx..", ".xwwwx.", "xdddddx", "...w...", "axxaxxa", "xxx.xxx", "axxxxxa"],
 }
 const PLATE_LIGHT := {
 	"fight": Color("ffb3c1"), "elite": Color("e8ccff"), "event": Color("bfe0ff"),
@@ -331,8 +331,50 @@ func _draw_marker() -> void:
 		_px(marker + Vector2(x, 4), Color(INK, 0.55))
 	for x in range(-3, 4):
 		_px(marker + Vector2(x, 5), Color(INK, 0.35))
+	_draw_head_aura(base)
 	for y in HEAD.size():
 		for x in HEAD[y].length():
 			var ch: String = HEAD[y][x]
 			if ch != ".":
 				_px(base + Vector2(x - 5, y - 5), HEAD_COLS[ch])
+
+
+# Pulsing class-coloured aura hugging the head silhouette: a solid 1px halo,
+# a dithered 2nd ring that breathes, and a few rising sparks.
+func _draw_head_aura(base: Vector2) -> void:
+	var col: Color = Chakras.color(Run.class_index)
+	var pulse := 0.5 + 0.5 * sin(_clock * 3.0)
+	var h := HEAD.size()
+	var w: int = HEAD[0].length()
+	var solid := {}
+	for y in h:
+		for x in w:
+			if HEAD[y][x] != ".":
+				solid[Vector2i(x, y)] = true
+	var ring1 := {}
+	var ring2 := {}
+	for k in solid:
+		for dy in range(-2, 3):
+			for dx in range(-2, 3):
+				var q: Vector2i = k + Vector2i(dx, dy)
+				if solid.has(q):
+					continue
+				var d := maxi(absi(dx), absi(dy))
+				if d == 1 and absi(dx) + absi(dy) == 1:
+					ring1[q] = true
+				elif not ring1.has(q):
+					ring2[q] = true
+	for q in ring1:
+		_px(base + Vector2(q.x - 5, q.y - 5), Color(col.lightened(0.25), 0.55 + 0.35 * pulse))
+	for q in ring2:
+		if ring1.has(q):
+			continue
+		var checker: bool = (q.x + q.y + int(_clock * 4.0)) % 2 == 0
+		if checker:
+			_px(base + Vector2(q.x - 5, q.y - 5), Color(col, 0.2 + 0.35 * pulse))
+	# rising sparks
+	for i in 3:
+		var t: float = fmod(_clock * 0.8 + i / 3.0, 1.0)
+		var sx := -5.0 + float((i * 5 + 2) % 11)
+		var sp := base + Vector2(sx, -7.0 - t * 6.0)
+		_px(sp, Color(col.lightened(0.5), 1.0 - t))
