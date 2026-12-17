@@ -67,8 +67,8 @@ texture = ExtResource("5")
 flip_h = true
 centered = false
 offset = Vector2(-32, -62)
-hframes = 13
-frame = 8
+hframes = 17
+frame = 12
 
 [node name="Enemy" type="Sprite2D" parent="World/SubViewport/FightWorld"]
 position = Vector2(260, 440)

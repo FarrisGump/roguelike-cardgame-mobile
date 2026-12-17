@@ -13,9 +13,11 @@ const BG := {
 }
 const SHRINK := {"portrait": 3, "landscape": 5}
 const HAND_ROOM := {"portrait": 400.0, "landscape": 400.0}   # screen px kept for the hand under the fighters' feet
-const ALIEN_WALK := [0, 1, 2, 3, 4, 5, 6, 7]
-const ALIEN_IDLE := [8, 9]
-const ALIEN_CAST := [10, 11, 12]
+const ALIEN_WALK := [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]   # rig walk (clean v5), 12 frames
+const ALIEN_IDLE := [12, 13]
+const ALIEN_CAST := [14, 15, 16]
+const WALK_FPS := 20.0
+const WALK_SPEED := 24.0   # world px/s: matches the planted foot (1.2 px per frame at WALK_FPS), so no foot sliding
 const EN_WALK := [0, 1, 2, 3]
 const EN_IDLE := [4, 5]
 const EN_ATTACK := [6, 7, 8]
@@ -132,6 +134,8 @@ func _process(delta: float) -> void:
 	var f := int(_anim_t * 10.0)
 	if _alien_anim == ALIEN_IDLE:
 		world.alien.frame = ALIEN_IDLE[int(_anim_t * 1.6) % 2]
+	elif _alien_anim == ALIEN_WALK:
+		world.alien.frame = ALIEN_WALK[int(_anim_t * WALK_FPS) % ALIEN_WALK.size()]
 	else:
 		world.alien.frame = _alien_anim[f % _alien_anim.size()]
 	if _enemy_anim == EN_IDLE:
@@ -156,20 +160,21 @@ func _intro() -> void:
 	busy = true
 	hand.enabled = false
 	var ws: Vector2 = world.world_size
-	world.alien.position.x = -36
+	world.alien.position.x = -20
 	world.enemy.position.x = ws.x + 36
 	_alien_anim = ALIEN_WALK
 	_enemy_anim = EN_WALK
-	await get_tree().create_timer(0.5).timeout
+	await get_tree().create_timer(0.3).timeout
+	var walk_t: float = (roundf(ws.x * alien_x) + 20.0) / WALK_SPEED
 	var tw := create_tween().set_parallel()
-	tw.tween_property(world.alien, "position:x", roundf(ws.x * alien_x), 1.8)
-	tw.tween_property(world.enemy, "position:x", roundf(ws.x * enemy_x), 1.8).set_delay(0.35)
-	tw.tween_callback(func(): _alien_anim = ALIEN_IDLE).set_delay(1.8)
+	tw.tween_property(world.alien, "position:x", roundf(ws.x * alien_x), walk_t)
+	tw.tween_property(world.enemy, "position:x", roundf(ws.x * enemy_x), 1.8).set_delay(maxf(0.0, walk_t - 1.45))
+	tw.tween_callback(func(): _alien_anim = ALIEN_IDLE).set_delay(walk_t)
 	tw.tween_callback(func():
 		_enemy_anim = EN_IDLE
 		world.shake(2.0)
 		world.burst(world.enemy.position, 10, world.ROCK.slice(2, 6), 40.0)
-		Sound.chime(0.7, 0.6)).set_delay(2.15)
+		Sound.chime(0.7, 0.6)).set_delay(maxf(0.0, walk_t - 1.45) + 1.8)
 	await tw.finished
 	_show_banner("FIGHT", Color("ffd27a"))
 	world.bars_visible = true
