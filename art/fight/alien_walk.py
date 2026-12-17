@@ -43,6 +43,10 @@ def pose(phase, bob, arm_swing, cast=0.0):
         return ((sx, sy), (ex, ey), 2.6, 2.3), ((ex, ey), (wx, wy), 2.3, 2.1), ((wx, wy + 1), (wx, wy + 1.5), 2.8, 2.6)
     a = arm(25, 35 + bob, -arm_swing); b = arm(38, 35 + bob, arm_swing, cast)
     parts[9], parts[11], parts[13] = a; parts[10], parts[12], parts[14] = b
+    # the approved head looks toward screen-left, so build the body facing left too;
+    # the game flips the whole sprite (flip_h) so the alien faces the enemy on the right
+    M = lambda pt: (63.0 - pt[0], pt[1])
+    parts = [(M(p_[0]), M(p_[1]), p_[2], p_[3]) for p_ in parts]
     return parts, int(round(bob))
 
 def toimg(can):

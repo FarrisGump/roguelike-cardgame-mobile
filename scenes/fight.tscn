@@ -64,6 +64,7 @@ centered = false
 [node name="Alien" type="Sprite2D" parent="World/SubViewport/FightWorld"]
 position = Vector2(100, 440)
 texture = ExtResource("5")
+flip_h = true
 centered = false
 offset = Vector2(-32, -62)
 hframes = 13
