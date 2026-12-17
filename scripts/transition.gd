@@ -4,7 +4,8 @@ extends CanvasLayer
 ##   await Transition.reveal()     smoke clears
 ##   Transition.change_scene(path) cover, swap scene, reveal
 ## When the window flips between portrait and landscape, the screen snaps to black
-## smoke and clears, so the re-layout is never seen.
+## smoke so the re-layout is never seen, then the smoke clears in a sweep that turns
+## the same way the phone turned (read from the accelerometer), with trailing wisps.
 
 signal orientation_changed(landscape: bool)
 
@@ -12,6 +13,9 @@ var landscape := false
 var _rect: ColorRect
 var _mat: ShaderMaterial
 var _busy := false
+var _land_sign := 1.0     # which way the phone tipped when it last went landscape
+## Flip this if the sweep turns the wrong way on a device.
+const ACCEL_SIGN := 1.0
 
 func _ready() -> void:
 	layer = 100
@@ -42,6 +46,15 @@ func _tween(to: float, dur: float) -> void:
 	tw.tween_method(_set_progress, from, to, dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	await tw.finished
 
+## +1 = the phone turned clockwise, -1 = counter-clockwise.
+func _turn_dir(now_landscape: bool) -> float:
+	var g := Input.get_accelerometer()
+	if now_landscape:
+		if absf(g.x) > 2.0:
+			_land_sign = signf(g.x) * ACCEL_SIGN
+		return _land_sign
+	return -_land_sign      # turning back to portrait undoes the last turn
+
 func cover(dur := 0.6) -> void:
 	await _tween(1.0, dur)
 
@@ -67,7 +80,10 @@ func _on_resized() -> void:
 	orientation_changed.emit(now)
 	if _busy:
 		return
-	# snap to smoke, let the new layout settle, then clear
+	# snap to smoke, let the new layout settle, then sweep it away in the turn direction
+	_mat.set_shader_parameter("mode", 1)
+	_mat.set_shader_parameter("dir", _turn_dir(now))
 	_set_progress(1.0)
-	await get_tree().create_timer(0.15).timeout
-	await reveal(0.7)
+	await get_tree().create_timer(0.12).timeout
+	await _tween(0.0, 0.85)
+	_mat.set_shader_parameter("mode", 0)
