@@ -84,6 +84,10 @@ func _on_room_tapped(id: int, reachable: bool) -> void:
 func _on_arrived(id: int) -> void:
 	_pending = id
 	var n: Dictionary = Run.map.nodes[id]
+	if n.type == "fight":
+		Settings.buzz(30)
+		Transition.change_scene("res://scenes/fight.tscn")
+		return
 	var c: Dictionary = Chakras.LIST[Run.floor_index]
 	if n.type == "boss":
 		%RoomTitle.text = c.boss.to_upper()

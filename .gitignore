@@ -1,2 +1,4 @@
 .godot/
 *.import.tmp
+_test/
+__pycache__/
