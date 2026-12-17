@@ -3,6 +3,8 @@ config_version=5
 
 [application]
 
+config/dev_menu=true
+
 config/name="Roguelike Card Game"
 config/description="Meditative main screen"
 run/main_scene="res://scenes/main_menu.tscn"
@@ -34,3 +36,5 @@ Settings="*res://scripts/settings.gd"
 Sound="*res://scripts/sound.gd"
 Run="*res://scripts/run_state.gd"
 Transition="*res://scripts/transition.gd"
+Menus="*res://scripts/menus.gd"
+Debug="*res://scripts/debug.gd"

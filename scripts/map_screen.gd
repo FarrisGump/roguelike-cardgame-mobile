@@ -1,7 +1,7 @@
 extends Control
-## Floor map screen. Tap a glowing room to walk there. Rooms are placeholders for now:
-## each opens a card saying what it will be, and Continue clears it.
-## Beating the boss climbs to the next chakra floor; beating the crown boss ends the run.
+## Floor map screen. Tap a glowing room to walk there; arriving opens that room's screen
+## (scripts/room_screen.gd). Beating the boss climbs to the next chakra floor; beating the
+## crown boss ends the run. Top bar: HP, gold, floor, deck and pause.
 
 const ROOM_INFO := {
 	"fight": ["FIGHT", "A battle against the floor's creatures."],
@@ -25,6 +25,7 @@ const ROOM_INFO := {
 @onready var fade: ColorRect = $UI/Fade
 
 var _pending := -1
+var _room: Control
 
 func _ready() -> void:
 	if Run.map.is_empty():
@@ -34,6 +35,9 @@ func _ready() -> void:
 	map_view.arrived.connect(_on_arrived)
 	%RoomContinue.pressed.connect(_on_room_continue)
 	room_panel.visible = false
+	Run.changed.connect(_update_bar)
+	Run.died.connect(_on_died)
+	_add_bar_buttons()
 	_apply_floor()
 	fade.color = Color(1, 1, 1, 0)
 	_banner()
@@ -57,8 +61,35 @@ func _apply_floor() -> void:
 
 func _update_bar() -> void:
 	hp_label.text = "HP %d/%d" % [Run.hp, Run.max_hp]
-	gold_label.text = "GOLD %d" % Run.gold
-	hint.text = "choose your path"
+	gold_label.text = "GOLD %d" % Run.gold if not Run.infinite_gold else "GOLD ∞"
+	if Run.free_move:
+		hint.text = "free move: any room"
+	elif hint.text == "" or hint.text.begins_with("free move"):
+		hint.text = "choose your path"
+	map_view.queue_redraw()
+
+func _add_bar_buttons() -> void:
+	var bar: Control = $UI/TopBar
+	bar.mouse_filter = Control.MOUSE_FILTER_PASS
+	var row: HBoxContainer = $UI/TopBar/Row
+	for spec in [["DECK", func(): Menus.deck_view()], ["II", open_pause]]:
+		var b := Button.new()
+		b.text = spec[0]
+		b.add_theme_font_size_override("font_size", 22)
+		b.custom_minimum_size = Vector2(84 if spec[0] == "DECK" else 60, 56)
+		b.focus_mode = Control.FOCUS_NONE
+		b.pressed.connect(func(): Sound.chime(1.0, 0.5))
+		b.pressed.connect(spec[1])
+		row.add_child(b)
+
+func open_pause() -> void:
+	if not Menus.is_open():
+		Menus.pause_menu()
+
+func _on_died() -> void:
+	if _room and is_instance_valid(_room):
+		_room.queue_free()
+	Menus.end_screen(false, "Your body gave out on the %s floor." % Chakras.LIST[Run.floor_index].title.to_lower())
 
 func _banner() -> void:
 	floor_name.modulate.a = 0.0
@@ -67,7 +98,7 @@ func _banner() -> void:
 	tw.tween_property(floor_name, "modulate:a", 1.0, 0.6)
 
 func _on_world_input(event: InputEvent) -> void:
-	if event is InputEventScreenTouch and event.pressed and not room_panel.visible:
+	if event is InputEventScreenTouch and event.pressed and not room_panel.visible and _room == null and not Menus.is_open():
 		var shrink: float = $World.stretch_shrink
 		map_view.tap(event.position / shrink)
 
@@ -84,21 +115,21 @@ func _on_room_tapped(id: int, reachable: bool) -> void:
 func _on_arrived(id: int) -> void:
 	_pending = id
 	var n: Dictionary = Run.map.nodes[id]
-	var c: Dictionary = Chakras.LIST[Run.floor_index]
-	if n.type == "boss":
-		%RoomTitle.text = c.boss.to_upper()
-		%RoomDesc.text = "The demon of %s guards the way up. Defeat it to climb to the next chakra." % c.title.to_lower()
-		%RoomContinue.text = "DEFEAT BOSS" if Run.floor_index < Run.FLOORS - 1 else "FINAL BATTLE"
-	else:
-		%RoomTitle.text = ROOM_INFO[n.type][0]
-		%RoomDesc.text = ROOM_INFO[n.type][1]
-		%RoomContinue.text = "CONTINUE"
-	%RoomTitle.add_theme_color_override("font_color", map_view.PLATE.get(n.type, c.ramp[3]))
-	%RoomNote.text = "room screen coming soon"
-	room_panel.visible = true
-	room_panel.modulate.a = 0.0
-	create_tween().tween_property(room_panel, "modulate:a", 1.0, 0.25)
 	Settings.buzz(30)
+	_open_room(n.type)
+
+func _open_room(room_type: String) -> void:
+	_room = RoomScreen.make(room_type)
+	$UI.add_child(_room)
+	_room.done.connect(_on_room_done)
+
+func _on_room_done() -> void:
+	_room = null
+	_update_bar()
+	if _pending >= 0 and Run.is_boss(_pending):
+		_pending = -1
+		_climb()
+	_pending = -1
 
 func _on_room_continue() -> void:
 	Sound.chime(1.0, 0.8)
@@ -112,8 +143,7 @@ func _on_room_continue() -> void:
 func _climb() -> void:
 	Sound.chime(1.5, 2.0)
 	if Run.floor_index >= Run.FLOORS - 1:
-		Run.map = {}
-		Transition.change_scene("res://scenes/main_menu.tscn")
+		Menus.end_screen(true, "You crossed the crown. The alien is whole.")
 		return
 	await Transition.cover()
 	Run.next_floor()
@@ -121,3 +151,45 @@ func _climb() -> void:
 	_banner()
 	await get_tree().process_frame
 	await Transition.reveal()
+
+
+# ---------------------------------------------------------------- debug hooks (Debug autoload)
+
+func debug_win_room() -> void:
+	if _room and is_instance_valid(_room):
+		_room.queue_free()
+		_room = null
+		Run.rooms_cleared += 1
+		_on_room_done()
+
+func debug_to_boss() -> void:
+	if _room != null:
+		return
+	var b: int = Run.map.boss
+	for n in Run.map.nodes:
+		if n.row == Run.ROWS - 1:
+			Run.current = n.id
+			break
+	map_view.walk_to(b)
+
+func debug_next_floor() -> void:
+	if _room and is_instance_valid(_room):
+		_room.queue_free()
+		_room = null
+	_climb()
+
+func debug_reroll() -> void:
+	Run.seed_value = randi()
+	Run.map = MapGen.generate(Run.seed_value + Run.floor_index * 7919, Run.floor_index)
+	Run.current = -1
+	Run.visited.clear()
+	Run.changed.emit()
+	map_view._on_resize()
+
+var _debug_room_i := 0
+func debug_cycle_room() -> void:
+	if _room != null:
+		return
+	var types := ["fight", "elite", "event", "shop", "rest", "treasure", "boss"]
+	_open_room(types[_debug_room_i % types.size()])
+	_debug_room_i += 1

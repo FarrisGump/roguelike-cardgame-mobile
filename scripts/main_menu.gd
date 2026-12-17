@@ -70,7 +70,8 @@ func _ready() -> void:
 	viewport.size_changed.connect(_layout)
 	world.gui_input.connect(_on_world_input)
 	$UI/Menu/Buttons/Begin.pressed.connect(go_to_select)
-	$UI/Menu/Buttons/Row/Cards.pressed.connect(func(): Sound.chime(1.0, 0.6); cards_pressed.emit())
+	$UI/Menu/Buttons/Row/Cards.pressed.connect(func(): Sound.chime(1.0, 0.6); cards_pressed.emit(); Menus.library())
+	_add_continue()
 	$UI/Menu/Buttons/Row/Settings.pressed.connect(func(): Sound.chime(1.0, 0.6); settings_panel.open())
 	%Prev.pressed.connect(func(): _step_select(-1))
 	%Next.pressed.connect(func(): _step_select(1))
@@ -419,3 +420,22 @@ func calm() -> void:
 		state = State.SELECT
 		_slide(select_header, Vector2(0, -100), true, 0.45)
 		_slide(select_panel, Vector2(0, 260), true, 0.5, 0.05))
+
+
+## A saved run shows CONTINUE above Begin Journey.
+func _add_continue() -> void:
+	if not Run.has_save():
+		return
+	var box: VBoxContainer = $UI/Menu/Buttons
+	var b := UIKit.button("CONTINUE RUN", true, 36)
+	box.add_child(b)
+	box.move_child(b, 0)
+	var begin: Button = $UI/Menu/Buttons/Begin
+	begin.theme_type_variation = &""
+	begin.add_theme_font_size_override("font_size", 30)
+	box.offset_top -= 40
+	$UI/Menu/Buttons/Hint.visible = false
+	b.pressed.connect(func():
+		if state == State.MENU and Run.load_save():
+			state = State.AWAKENING
+			Transition.change_scene("res://scenes/map.tscn"))

@@ -11,7 +11,7 @@
 [ext_resource type="FontFile" path="res://assets/fonts/PixelifySans.woff2" id="9"]
 [ext_resource type="Script" path="res://scripts/fx.gd" id="10"]
 [ext_resource type="Shader" path="res://shaders/alien.gdshader" id="11"]
-[ext_resource type="Script" path="res://scripts/settings_panel.gd" id="12"]
+[ext_resource type="PackedScene" path="res://scenes/settings_panel.tscn" id="settings_scene"]
 
 [sub_resource type="ShaderMaterial" id="sky_mat"]
 shader = ExtResource("3")
@@ -21,6 +21,7 @@ shader = ExtResource("4")
 
 [sub_resource type="ShaderMaterial" id="alien_mat"]
 shader = ExtResource("11")
+
 
 [node name="MainMenu" type="Control"]
 layout_mode = 3
@@ -430,123 +431,6 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 24
 text = "CHOOSE AGAIN"
 
-[node name="SettingsPanel" type="Control" parent="UI"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-script = ExtResource("12")
+[node name="SettingsPanel" parent="UI" instance=ExtResource("settings_scene")]
 
-[node name="Dim" type="ColorRect" parent="UI/SettingsPanel"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-color = Color(0.051, 0.047, 0.118, 0.7)
 
-[node name="Panel" type="PanelContainer" parent="UI/SettingsPanel"]
-layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -300.0
-offset_top = -380.0
-offset_right = 300.0
-offset_bottom = 380.0
-grow_horizontal = 2
-grow_vertical = 2
-
-[node name="VBox" type="VBoxContainer" parent="UI/SettingsPanel/Panel"]
-layout_mode = 2
-theme_override_constants/separation = 22
-
-[node name="Title" type="Label" parent="UI/SettingsPanel/Panel/VBox"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 48
-text = "SETTINGS"
-horizontal_alignment = 1
-
-[node name="MusicLabel" type="Label" parent="UI/SettingsPanel/Panel/VBox"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 24
-text = "MUSIC"
-
-[node name="MusicRow" type="HBoxContainer" parent="UI/SettingsPanel/Panel/VBox"]
-layout_mode = 2
-theme_override_constants/separation = 16
-
-[node name="MusicSlider" type="HSlider" parent="UI/SettingsPanel/Panel/VBox/MusicRow"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 48)
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 4
-step = 5.0
-value = 70.0
-
-[node name="MusicValue" type="Label" parent="UI/SettingsPanel/Panel/VBox/MusicRow"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(72, 0)
-layout_mode = 2
-theme_override_font_sizes/font_size = 24
-text = "70"
-horizontal_alignment = 2
-
-[node name="SfxLabel" type="Label" parent="UI/SettingsPanel/Panel/VBox"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 24
-text = "SOUND EFFECTS"
-
-[node name="SfxRow" type="HBoxContainer" parent="UI/SettingsPanel/Panel/VBox"]
-layout_mode = 2
-theme_override_constants/separation = 16
-
-[node name="SfxSlider" type="HSlider" parent="UI/SettingsPanel/Panel/VBox/SfxRow"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 48)
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 4
-step = 5.0
-value = 80.0
-
-[node name="SfxValue" type="Label" parent="UI/SettingsPanel/Panel/VBox/SfxRow"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(72, 0)
-layout_mode = 2
-theme_override_font_sizes/font_size = 24
-text = "80"
-horizontal_alignment = 2
-
-[node name="ShakeToggle" type="CheckButton" parent="UI/SettingsPanel/Panel/VBox"]
-unique_name_in_owner = true
-layout_mode = 2
-button_pressed = true
-text = "SCREEN SHAKE"
-
-[node name="VibrateToggle" type="CheckButton" parent="UI/SettingsPanel/Panel/VBox"]
-unique_name_in_owner = true
-layout_mode = 2
-button_pressed = true
-text = "VIBRATION"
-
-[node name="MotionToggle" type="CheckButton" parent="UI/SettingsPanel/Panel/VBox"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "REDUCED MOTION"
-
-[node name="Spacer" type="Control" parent="UI/SettingsPanel/Panel/VBox"]
-layout_mode = 2
-size_flags_vertical = 3
-
-[node name="Close" type="Button" parent="UI/SettingsPanel/Panel/VBox"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_type_variation = &"PrimaryButton"
-text = "DONE"
