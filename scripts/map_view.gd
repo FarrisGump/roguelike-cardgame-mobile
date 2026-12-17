@@ -14,6 +14,13 @@ const ICONS := {   # 7x7: x = ink, w = shine, a = type light, d = type dark
 	"rest": ["a.xxx.a", "..xwx..", "xxxwdxx", "xwwwwdx", "xxxwdxx", "..xdx..", "a.xxx.a"],
 	"treasure": ["..xxx..", ".xwwwx.", "xdddddx", "...w...", "axxaxxa", "xxx.xxx", "axxxxxa"],
 }
+# Break-out icons: drawn bigger than the plate and allowed past its rim.
+# o = top-left offset from the plate centre. g = type base colour.
+const BIG_ICONS := {
+	"shop": {"o": Vector2(-7, -9), "rows": [".......xxx...", "......xgadx..", "......xxxxx..", "......xgdxxx.", "......xxxawgx", "......xgxxxxx", "....xxxxxagdx", "...xawgxxxxxx", "...xxxxxxagdx", ".xxxagdxxxxxx", "xawxxxxxxagdx", "xxxxagdx.xxx.", "xagdxxx......", ".xxx........."]},
+}
+# Plates behind break-out icons are darker so the icon pops.
+const PLATE_FILL := {"shop": Color("b86e2a")}
 const PLATE_LIGHT := {
 	"fight": Color("ffb3c1"), "elite": Color("e8ccff"), "event": Color("bfe0ff"),
 	"shop": Color("fff0b8"), "rest": Color("b8ffe0"), "treasure": Color("fff0b8"),
@@ -201,28 +208,34 @@ func _draw_room(n: Dictionary, reachable: bool, visited: bool) -> void:
 		for i in 32:
 			var th := TAU * i / 32.0 + _clock
 			_px(c + Vector2(cos(th), sin(th)) * (radius + 2.5), g)
-	var fill := base
+	var plate_base: Color = PLATE_FILL.get(n.type, base)
+	var fill := plate_base
 	var ink := INK
 	if visited:
 		fill = Color("6d6aa4")
 		ink = Color("c8c4e0")
 	elif not reachable and Run.current != -1 and not _ahead(n.id):
-		fill = base.lerp(Color("6d6aa4"), 0.45)   # rooms you can no longer reach: greyed, still readable
+		fill = plate_base.lerp(Color("6d6aa4"), 0.45)   # rooms you can no longer reach: greyed, still readable
 		ink = Color("3c3a6c")
 	_plate(c, radius, fill, fill.lightened(0.45))
-	var icon: Array = ICONS[n.type]
-	var dim := fill != base
+	var dim := fill != plate_base
 	var cols := {
 		"x": ink,
 		"w": Color.WHITE if not dim else fill.lightened(0.35),
 		"a": PLATE_LIGHT[n.type] if not dim else fill.lightened(0.25),
+		"g": base if not dim else fill.lightened(0.12),
 		"d": PLATE_DARK[n.type] if not dim else ink,
 	}
+	var icon: Array = ICONS[n.type]
+	var o := Vector2(-3, -3)
+	if BIG_ICONS.has(n.type):
+		icon = BIG_ICONS[n.type].rows
+		o = BIG_ICONS[n.type].o
 	for y in icon.size():
 		for x in icon[y].length():
 			var ch: String = icon[y][x]
 			if cols.has(ch):
-				_px(c + Vector2(x - 3, y - 3), cols[ch])
+				_px(c + o + Vector2(x, y), cols[ch])
 
 ## Rooms that can still be reached from where we stand.
 func _ahead(id: int) -> bool:
