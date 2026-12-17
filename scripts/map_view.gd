@@ -6,13 +6,21 @@ signal room_tapped(id: int, reachable: bool)
 signal arrived(id: int)
 
 const INK := Color("1b1733")
-const ICONS := {   # 9x9, x = ink, w = shine
-	"fight": [".......xx", "......xwx", ".....xwx.", "....xwx..", "x..xwx...", ".xxwx....", "..xx.....", ".x..x....", "x........"],
-	"elite": ["x.......x", "xx.....xx", ".xxxxxxx.", "xxxxxxxxx", "xx.xxx.xx", "xxxxxxxxx", ".xxx.xxx.", "..xxxxx..", "..x.x.x.."],
-	"event": ["..xxxxx..", ".xx...xx.", ".xx...xx.", ".....xx..", "....xx...", "....xx...", ".........", "....xx...", "....xx..."],
-	"shop": ["..x...x..", "...xxx...", "....x....", "..xxxxx..", ".xxxxxxx.", "xxxx.xxxx", "xxx...xxx", "xxxx.xxxx", ".xxxxxxx."],
-	"rest": ["....x....", "...xxx...", "...xxx...", "x..xxx..x", "xx.xxx.xx", "xxx.x.xxx", ".xxxxxxx.", "..xxxxx..", "........."],
-	"treasure": [".........", ".xxxxxxx.", "xxxxxxxxx", "xxxxxxxxx", ".........", "xxx...xxx", "xxxx.xxxx", "xxxxxxxxx", "xxxxxxxxx"],
+const ICONS := {   # 7x7: x = ink, w = shine, a = type light, d = type dark
+	"fight": [".....ww", "....wwx", "...wwx.", "d.wwx..", ".dxx...", ".xdd...", "x..d..."],
+	"elite": ["w.....w", "xw...wx", "xxxxxxx", "xaxxxax", "xxxxxxx", ".x.x.x.", ".xxxxx."],
+	"event": ["..xxx..", ".xw.xx.", "....xx.", "...xx..", "...x...", ".......", "..axa.."],
+	"shop": ["d.....d", ".dxxxd.", "..xxx..", ".xxwxx.", "xxw.wxx", "xxxwxxx", ".xxxxx."],
+	"rest": ["...w...", "..xxx..", "w.xxx.w", "xx.x.xx", "xxx.xxx", ".xxxxx.", "..ddd.."],
+	"treasure": [".xxxxx.", "xwwwwwx", "xxxxxxx", "...a...", "xxxaxxx", "xxx.xxx", "xxxxxxx"],
+}
+const PLATE_LIGHT := {
+	"fight": Color("ffb3c1"), "elite": Color("e8ccff"), "event": Color("bfe0ff"),
+	"shop": Color("fff0b8"), "rest": Color("b8ffe0"), "treasure": Color("fff0b8"),
+}
+const PLATE_DARK := {
+	"fight": Color("6b2042"), "elite": Color("5a3a7a"), "event": Color("24447a"),
+	"shop": Color("7a4f1f"), "rest": Color("1f6b5c"), "treasure": Color("7a4f1f"),
 }
 const PLATE := {
 	"fight": Color("d9577a"), "elite": Color("b07ae8"), "event": Color("5f9ee8"),
@@ -53,7 +61,7 @@ func node_pos(n: Dictionary) -> Vector2:
 	if n.type == "boss":
 		return Vector2(round(_size.x / 2.0), 44.0)
 	var y := lerpf(bottom, top, float(n.row) / float(rows - 1))
-	var span := minf(21.0, (_size.x - 36.0) / 4.0)
+	var span := minf(22.0, (_size.x - 36.0) / 4.0)
 	var x: float = _size.x / 2.0 + (n.col - 2) * span
 	return (Vector2(x, y) + n.jitter).round()
 
@@ -70,7 +78,7 @@ func room_at(world: Vector2) -> int:
 	var best_d := 11.0
 	for n in Run.map.nodes:
 		var d := node_pos(n).distance_to(world)
-		var r := 14.0 if n.type == "boss" else 11.0
+		var r := 14.0 if n.type == "boss" else 9.0
 		if d < r and d < best_d:
 			best = n.id
 			best_d = d
@@ -177,17 +185,17 @@ func _plate(c: Vector2, radius: float, fill: Color, rim: Color) -> void:
 func _draw_room(n: Dictionary, reachable: bool, visited: bool) -> void:
 	var c := node_pos(n)
 	var base: Color = PLATE[n.type]
-	var radius := 8.0
+	var radius := 6.0
 	if visited and n.id == Run.current:
 		return   # the marker stands here
 	if visited:
 		# cleared rooms shrink to a small ring so the marker and the way ahead stand out
 		for i in 24:
 			var th := TAU * i / 24.0
-			_px(c + Vector2(cos(th), sin(th)) * 4.0, Color("c8c4e0"))
+			_px(c + Vector2(cos(th), sin(th)) * 3.0, Color("c8c4e0"))
 		return
 	if reachable:
-		radius = 8.0 + (1.0 if fmod(_clock * 2.0, 1.0) < 0.5 else 0.0)
+		radius = 6.0 + (1.0 if fmod(_clock * 2.0, 1.0) < 0.5 else 0.0)
 		# glow ring
 		var g := Color(Chakras.LIST[Run.floor_index].ramp[4], 0.55)
 		for i in 32:
@@ -203,14 +211,18 @@ func _draw_room(n: Dictionary, reachable: bool, visited: bool) -> void:
 		ink = Color("3c3a6c")
 	_plate(c, radius, fill, fill.lightened(0.45))
 	var icon: Array = ICONS[n.type]
+	var dim := fill != base
+	var cols := {
+		"x": ink,
+		"w": Color.WHITE if not dim else fill.lightened(0.35),
+		"a": PLATE_LIGHT[n.type] if not dim else fill.lightened(0.25),
+		"d": PLATE_DARK[n.type] if not dim else ink,
+	}
 	for y in icon.size():
 		for x in icon[y].length():
 			var ch: String = icon[y][x]
-			if ch == "x":
-				_px(c + Vector2(x - 4, y - 4), ink)
-			elif ch == "w":
-				_px(c + Vector2(x - 4, y - 4), Color.WHITE if ink == INK else fill.lightened(0.3))
-
+			if cols.has(ch):
+				_px(c + Vector2(x - 3, y - 3), cols[ch])
 
 ## Rooms that can still be reached from where we stand.
 func _ahead(id: int) -> bool:
