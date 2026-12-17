@@ -8,7 +8,7 @@ uniform float sheet_height = 64.0;
 void fragment() {
 	vec4 c = texture(TEXTURE, UV);
 	float row = floor(UV.y * sheet_height);
-	bool eye_black = distance(c.rgb, vec3(0.051, 0.047, 0.118)) < 0.04 && row >= 16.0 && row <= 29.0;
+	bool eye_black = distance(c.rgb, vec3(0.051, 0.047, 0.118)) < 0.04 && row >= 20.0 && row <= 31.0;
 	if (eye_black && eye_glow > 0.0) {
 		// keep a dark rim pixel pattern so the eye shape still reads
 		float pulse = 0.75 + 0.25 * sin(TIME * 4.0);

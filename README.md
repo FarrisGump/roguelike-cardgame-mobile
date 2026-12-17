@@ -13,10 +13,10 @@ Portrait 720x1280, GL Compatibility renderer (best for 2D on mobile).
 - "ASTRAL ASCENT" is a placeholder title: edit `UI/TitleBox/Title`.
 
 ## Flow (all in `scenes/main_menu.tscn`, the alien never leaves the centre)
-1. **Menu**: meditating alien, random chakra aura. Each chakra has its own ring effect (`ripple_rings.gd`), particles and sky colours from the "Seven chakra floors" doc ramps.
-2. **Begin Journey**: menu UI slides away, the class select slides in. Swipe, use the arrows or tap a colour pip to preview each chakra live.
-3. **Awaken**: charge-up, flash, shockwave, sparks, then the 8-frame rise into the power stance (`assets/alien_awaken_sheet.png`) with a light pillar, orbiting chakra orbs, ground glow and glowing eyes (`fx.gd`, `alien.gdshader`).
-4. `ascent_started(chakra_index)` signal fires on Begin Ascent: hook the first floor up there. Choose Again plays the stance back down.
+1. **Menu**: meditating alien (smooth-skin 3D render, 16-frame breathing loop `assets/alien_meditate3d_sheet.png`), random chakra aura. Each chakra has its own ring effect (`ripple_rings.gd`), particles and sky colours from the "Seven chakra floors" doc ramps.
+2. **Begin Journey**: menu UI slides away and the third-eye cinematic plays (`assets/third_eye_void_sheet.png`, 76 frames of 120x214, 10 per row): the camera pushes in, a smoky violet eye opens on his forehead and we dive into the void. Tap to skip; skipped with reduced motion. Then the class select slides in. Swipe, use the arrows or tap a colour pip to preview each chakra live.
+3. **Awaken**: charge-up, flash, shockwave, sparks; he levitates in meditation (the power stance was dropped) with a light pillar, orbiting chakra orbs, ground glow and glowing eyes (`fx.gd`, `alien.gdshader`).
+4. `ascent_started(chakra_index)` signal fires on Begin Ascent: hook the first floor up there. Choose Again settles him back down.
 
 ## Settings
 `scripts/settings.gd` (autoload `Settings`) saves to `user://settings.cfg`: music and SFX volume (Music/SFX buses), screen shake, vibration, reduced motion.
