@@ -23,3 +23,10 @@ Portrait 720x1280, GL Compatibility renderer (best for 2D on mobile).
 `scripts/sound.gd` (autoload `Sound`) is placeholder audio: a generated drone that changes note per chakra, and bell chimes, so the sliders do something until real audio exists.
 
 Class names, mechanics and descriptions in `scripts/chakras.gd` are placeholders based on the floors doc.
+
+## Map (`scenes/map.tscn`)
+Begin Ascent starts a run (`Run` autoload, `scripts/run_state.gd`) and opens the floor map.
+- `scripts/map_gen.gd`: branching, non-crossing paths, 5 rows + boss per floor. Row rules: fight first, rest last, one treasure mid-floor, no elites before row 2, no back-to-back shops or elites.
+- `scripts/map_view.gd`: pixel drawing of rooms, paths, boss yantra (one symbol per chakra), floor spine and the alien marker. Tap a glowing room to walk there.
+- Rooms are placeholders that say what they will become; beating the boss climbs to the next chakra floor; the crown boss ends the run.
+- Pacing: `Run.PACE` holds minutes per room type; `Run.estimate_run_minutes()` averages about 43 minutes across seeds (range 37 to 50), aiming at a 45 minute run.

@@ -75,7 +75,7 @@ func _ready() -> void:
 	%Next.pressed.connect(func(): _step_select(1))
 	%Back.pressed.connect(back_to_menu)
 	awaken_btn.pressed.connect(awaken)
-	%Ascend.pressed.connect(func(): Sound.chime(1.5, 1.5); ascent_started.emit(chakra_index))
+	%Ascend.pressed.connect(_ascend)
 	%Calm.pressed.connect(calm)
 	Settings.changed.connect(_apply_settings)
 	_build_pips()
@@ -368,6 +368,24 @@ func _show_awakened(c: Dictionary) -> void:
 	awake_class.text = "%s  ·  %s" % [c.name, c["class"].to_upper()]
 	awake_class.add_theme_color_override("font_color", r[3] if chakra_index != 0 else r[4])
 	_slide(awake_ui, Vector2(0, 60), true, 0.5)
+
+func _ascend() -> void:
+	if state != State.AWAKENED:
+		return
+	Sound.chime(1.5, 1.5)
+	ascent_started.emit(chakra_index)
+	Run.start(chakra_index)
+	# white-out, then the floor map
+	var fade := ColorRect.new()
+	fade.color = Color(1, 1, 1, 0)
+	fade.mouse_filter = Control.MOUSE_FILTER_STOP
+	fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(fade)
+	_flash = 1.0
+	_kick(0.6)
+	var tw := create_tween()
+	tw.tween_property(fade, "color:a", 1.0, 0.7)
+	tw.tween_callback(func(): get_tree().change_scene_to_file("res://scenes/map.tscn"))
 
 func calm() -> void:
 	if state != State.AWAKENED:
