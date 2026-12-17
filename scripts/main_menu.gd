@@ -63,6 +63,7 @@ var _float := 0.0           # levitation in world px
 var _shake := 0.0
 var _touch_start := Vector2.ZERO
 var _home := {}             # resting positions of UI groups
+var _portrait := {}         # anchors/offsets from the scene, restored in portrait
 
 func _ready() -> void:
 	randomize()
@@ -83,6 +84,11 @@ func _ready() -> void:
 		_home[n] = n.position
 	select_ui.visible = false
 	awake_ui.visible = false
+	for n in [title_box, menu_chakra, menu_buttons, select_header, select_panel, awake_ui]:
+		_portrait[n] = [n.anchor_left, n.anchor_top, n.anchor_right, n.anchor_bottom,
+			n.offset_left, n.offset_top, n.offset_right, n.offset_bottom]
+	Transition.orientation_changed.connect(func(_l): _apply_orientation())
+	_apply_orientation()
 	_layout()
 	_apply_settings()
 	set_chakra(Chakras.random_index(), false)
@@ -98,6 +104,26 @@ func _capture_homes() -> void:
 		var tweening: bool = n.modulate.a > 0.01 and n.modulate.a < 0.99
 		if not tweening:
 			_home[n] = n.position
+
+## Portrait keeps the scene layout. Landscape moves the menus to the sides of the alien.
+func _apply_orientation() -> void:
+	var vs := get_viewport_rect().size
+	var landscape := vs.x > vs.y
+	for n in _portrait:
+		var v: Array = _portrait[n]
+		_place(n, v)
+	if landscape:
+		_place(title_box, [0.0, 0.5, 0.34, 0.5, 20, -170, -20, 120])
+		_place(menu_buttons, [0.66, 0.5, 1.0, 0.5, 40, -150, -60, 150])
+		_place(menu_chakra, [0.25, 0.64, 0.75, 0.64, 0, -10, 0, 90])
+		_place(select_header, [0.0, 0.0, 0.34, 0.0, 0, 200, 0, 430])
+		_place(select_panel, [0.62, 0.5, 1.0, 0.5, 0, -300, -30, 300])
+		_place(awake_ui, [0.64, 0.25, 1.0, 0.85, 20, 0, -60, 0])
+	_capture_homes.call_deferred()
+
+func _place(n: Control, v: Array) -> void:
+	n.anchor_left = v[0]; n.anchor_top = v[1]; n.anchor_right = v[2]; n.anchor_bottom = v[3]
+	n.offset_left = v[4]; n.offset_top = v[5]; n.offset_right = v[6]; n.offset_bottom = v[7]
 
 func _apply_settings() -> void:
 	back_fx.reduced_motion = Settings.reduced_motion
@@ -375,17 +401,10 @@ func _ascend() -> void:
 	Sound.chime(1.5, 1.5)
 	ascent_started.emit(chakra_index)
 	Run.start(chakra_index)
-	# white-out, then the floor map
-	var fade := ColorRect.new()
-	fade.color = Color(1, 1, 1, 0)
-	fade.mouse_filter = Control.MOUSE_FILTER_STOP
-	fade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(fade)
 	_flash = 1.0
 	_kick(0.6)
-	var tw := create_tween()
-	tw.tween_property(fade, "color:a", 1.0, 0.7)
-	tw.tween_callback(func(): get_tree().change_scene_to_file("res://scenes/map.tscn"))
+	state = State.AWAKENING   # lock input while the smoke rolls in
+	Transition.change_scene("res://scenes/map.tscn")
 
 func calm() -> void:
 	if state != State.AWAKENED:

@@ -35,8 +35,7 @@ func _ready() -> void:
 	%RoomContinue.pressed.connect(_on_room_continue)
 	room_panel.visible = false
 	_apply_floor()
-	fade.color = Color(1, 1, 1, 1)
-	create_tween().tween_property(fade, "color:a", 0.0, 0.6)
+	fade.color = Color(1, 1, 1, 0)
 	_banner()
 
 func _apply_floor() -> void:
@@ -112,13 +111,13 @@ func _on_room_continue() -> void:
 
 func _climb() -> void:
 	Sound.chime(1.5, 2.0)
-	var tw := create_tween()
-	tw.tween_property(fade, "color:a", 1.0, 0.6)
-	tw.tween_callback(func():
-		if Run.next_floor():
-			_apply_floor()
-			_banner()
-		else:
-			Run.map = {}
-			get_tree().change_scene_to_file("res://scenes/main_menu.tscn"))
-	tw.tween_property(fade, "color:a", 0.0, 0.7)
+	if Run.floor_index >= Run.FLOORS - 1:
+		Run.map = {}
+		Transition.change_scene("res://scenes/main_menu.tscn")
+		return
+	await Transition.cover()
+	Run.next_floor()
+	_apply_floor()
+	_banner()
+	await get_tree().process_frame
+	await Transition.reveal()

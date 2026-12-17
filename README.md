@@ -30,3 +30,7 @@ Begin Ascent starts a run (`Run` autoload, `scripts/run_state.gd`) and opens the
 - `scripts/map_view.gd`: pixel drawing of rooms, paths, boss yantra (one symbol per chakra), floor spine and the alien marker. Tap a glowing room to walk there.
 - Rooms are placeholders that say what they will become; beating the boss climbs to the next chakra floor; the crown boss ends the run.
 - Pacing: `Run.PACE` holds minutes per room type; `Run.estimate_run_minutes()` averages about 43 minutes across seeds (range 37 to 50), aiming at a 45 minute run.
+
+## Orientation and transitions
+- Portrait and landscape both work (`window/handheld/orientation = sensor`). Landscape moves the menu, class select and awakened UI to the sides of the alien (`main_menu.gd: _apply_orientation`). The map centres itself.
+- `scripts/transition.gd` (autoload `Transition`) is a black pixel smoke wipe (`shaders/smoke_transition.gdshader`) used for every screen change. When the phone turns, the screen snaps to smoke and clears so the re-layout is hidden.
