@@ -6,13 +6,13 @@ signal room_tapped(id: int, reachable: bool)
 signal arrived(id: int)
 
 const INK := Color("1b1733")
-const ICONS := {
-	"fight": ["x.....x", ".x...x.", "..x.x..", "...x...", "..x.x..", "xx...xx", "xx...xx"],
-	"elite": ["x.....x", "xx...xx", ".xxxxx.", ".x.x.x.", ".xxxxx.", "..x.x..", "..xxx.."],
-	"event": [".xxxx..", "x....x.", ".....x.", "...xx..", "...x...", ".......", "...x..."],
-	"shop": ["..xxx..", "...x...", ".xxxxx.", "xx.x.xx", "x.xxx.x", "xx.x.xx", ".xxxxx."],
-	"rest": ["...x...", "..xxx..", "x.xxx.x", "xx.x.xx", ".xxxxx.", "..xxx..", "......."],
-	"treasure": [".xxxxx.", "x.....x", "xxxxxxx", "x..x..x", "x.xxx.x", "x.....x", "xxxxxxx"],
+const ICONS := {   # 9x9, x = ink, w = shine
+	"fight": [".......xx", "......xwx", ".....xwx.", "....xwx..", "x..xwx...", ".xxwx....", "..xx.....", ".x..x....", "x........"],
+	"elite": ["x.......x", "xx.....xx", ".xxxxxxx.", "xxxxxxxxx", "xx.xxx.xx", "xxxxxxxxx", ".xxx.xxx.", "..xxxxx..", "..x.x.x.."],
+	"event": ["..xxxxx..", ".xx...xx.", ".xx...xx.", ".....xx..", "....xx...", "....xx...", ".........", "....xx...", "....xx..."],
+	"shop": ["..x...x..", "...xxx...", "....x....", "..xxxxx..", ".xxxxxxx.", "xxxx.xxxx", "xxx...xxx", "xxxx.xxxx", ".xxxxxxx."],
+	"rest": ["....x....", "...xxx...", "...xxx...", "x..xxx..x", "xx.xxx.xx", "xxx.x.xxx", ".xxxxxxx.", "..xxxxx..", "........."],
+	"treasure": [".........", ".xxxxxxx.", "xxxxxxxxx", "xxxxxxxxx", ".........", "xxx...xxx", "xxxx.xxxx", "xxxxxxxxx", "xxxxxxxxx"],
 }
 const PLATE := {
 	"fight": Color("d9577a"), "elite": Color("b07ae8"), "event": Color("5f9ee8"),
@@ -51,9 +51,9 @@ func node_pos(n: Dictionary) -> Vector2:
 	var top := 66.0
 	var bottom := _size.y - 46.0
 	if n.type == "boss":
-		return Vector2(round(_size.x / 2.0), 40.0)
+		return Vector2(round(_size.x / 2.0), 44.0)
 	var y := lerpf(bottom, top, float(n.row) / float(rows - 1))
-	var span := minf(22.0, (_size.x - 28.0) / 4.0)
+	var span := minf(21.0, (_size.x - 36.0) / 4.0)
 	var x: float = _size.x / 2.0 + (n.col - 2) * span
 	return (Vector2(x, y) + n.jitter).round()
 
@@ -70,7 +70,7 @@ func room_at(world: Vector2) -> int:
 	var best_d := 11.0
 	for n in Run.map.nodes:
 		var d := node_pos(n).distance_to(world)
-		var r := 13.0 if n.type == "boss" else 9.0
+		var r := 14.0 if n.type == "boss" else 11.0
 		if d < r and d < best_d:
 			best = n.id
 			best_d = d
@@ -122,8 +122,9 @@ func _draw() -> void:
 			_dotted(a, b, r, lit, walked)
 	# start pad
 	var sp := start_pos()
-	for x in range(-6, 7):
-		_px(sp + Vector2(x, 3), Color(r[3], 0.9) if absi(x) < 6 else INK)
+	for i in 20:
+		var th := TAU * i / 20.0
+		_px(sp + Vector2(cos(th) * 6.0, 4.0 + sin(th) * 2.0), Color(r[4], 0.8))
 	# rooms
 	for n in Run.map.nodes:
 		if n.type == "boss":
@@ -153,7 +154,7 @@ func _dotted(a: Vector2, b: Vector2, r: Array, lit: bool, walked: bool) -> void:
 			elif i % 3 == 1:
 				_px(p, Color(r[3], 0.6))
 		elif i % 3 == 0:
-			_px(p, Color(INK, 0.75))
+			_px(p, Color("c8c4e0", 0.55))
 
 func _plate(c: Vector2, radius: float, fill: Color, rim: Color) -> void:
 	var ri := int(ceil(radius))
@@ -176,9 +177,17 @@ func _plate(c: Vector2, radius: float, fill: Color, rim: Color) -> void:
 func _draw_room(n: Dictionary, reachable: bool, visited: bool) -> void:
 	var c := node_pos(n)
 	var base: Color = PLATE[n.type]
-	var radius := 6.0
+	var radius := 8.0
+	if visited and n.id == Run.current:
+		return   # the marker stands here
+	if visited:
+		# cleared rooms shrink to a small ring so the marker and the way ahead stand out
+		for i in 24:
+			var th := TAU * i / 24.0
+			_px(c + Vector2(cos(th), sin(th)) * 4.0, Color("c8c4e0"))
+		return
 	if reachable:
-		radius = 6.0 + (1.0 if fmod(_clock * 2.0, 1.0) < 0.5 else 0.0)
+		radius = 8.0 + (1.0 if fmod(_clock * 2.0, 1.0) < 0.5 else 0.0)
 		# glow ring
 		var g := Color(Chakras.LIST[Run.floor_index].ramp[4], 0.55)
 		for i in 32:
@@ -190,18 +199,18 @@ func _draw_room(n: Dictionary, reachable: bool, visited: bool) -> void:
 		fill = Color("6d6aa4")
 		ink = Color("c8c4e0")
 	elif not reachable and Run.current != -1 and not _ahead(n.id):
-		fill = base.darkened(0.55)   # rooms you can no longer reach
-		ink = Color(INK, 0.8)
+		fill = base.lerp(Color("6d6aa4"), 0.45)   # rooms you can no longer reach: greyed, still readable
+		ink = Color("3c3a6c")
 	_plate(c, radius, fill, fill.lightened(0.45))
 	var icon: Array = ICONS[n.type]
 	for y in icon.size():
 		for x in icon[y].length():
-			if icon[y][x] == "x":
-				_px(c + Vector2(x - 3, y - 3), ink)
-	if visited:
-		# a check mark of light over cleared rooms
-		for p in [Vector2(-3, 0), Vector2(-2, 1), Vector2(-1, 2), Vector2(0, 1), Vector2(1, 0), Vector2(2, -1), Vector2(3, -2)]:
-			_px(c + p, Color.WHITE)
+			var ch: String = icon[y][x]
+			if ch == "x":
+				_px(c + Vector2(x - 4, y - 4), ink)
+			elif ch == "w":
+				_px(c + Vector2(x - 4, y - 4), Color.WHITE if ink == INK else fill.lightened(0.3))
+
 
 ## Rooms that can still be reached from where we stand.
 func _ahead(id: int) -> bool:
@@ -280,7 +289,7 @@ func _draw_boss(c: Vector2, floor_i: int, reachable: bool) -> void:
 
 func _draw_spine() -> void:
 	# seven chakra pips up the left edge: the climb, root at the bottom
-	var x := 5.0
+	var x := 3.0
 	var top := 40.0
 	var bottom := _size.y - 20.0
 	for i in Run.FLOORS:
@@ -289,12 +298,12 @@ func _draw_spine() -> void:
 		if i < Run.floor_index:
 			col = col.lightened(0.2)
 		elif i > Run.floor_index:
-			col = Color(col.darkened(0.6), 0.8)
+			col = col.lerp(Color("6d6aa4"), 0.5)
 		if i < Run.FLOORS - 1:
 			var q := Vector2(x, round(lerpf(bottom, top, float(i + 1) / (Run.FLOORS - 1))))
 			for yy in range(int(q.y) + 3, int(p.y) - 2):
 				if yy % 2 == 0:
-					_px(Vector2(x, yy), Color(INK, 0.7))
+					_px(Vector2(x, yy), Color("c8c4e0", 0.45))
 		var big := i == Run.floor_index
 		for o in [Vector2(0, 0), Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
 			_px(p + o, col)
@@ -304,12 +313,12 @@ func _draw_spine() -> void:
 
 func _draw_marker() -> void:
 	var bob := 0.0 if moving else (-1.0 if fmod(_clock, 1.2) < 0.6 else 0.0)
-	var base := marker + Vector2(0, -10 + bob)
-	var cls: Color = Chakras.color(Run.class_index)
-	# class aura under the head
-	for i in 20:
-		var th := TAU * i / 20.0
-		_px(marker + Vector2(cos(th) * 6.0, sin(th) * 2.0 - 2.0), Color(cls, 0.8))
+	var base := marker + Vector2(0, -3 + bob)
+	# shadow
+	for x in range(-4, 5):
+		_px(marker + Vector2(x, 4), Color(INK, 0.55))
+	for x in range(-3, 4):
+		_px(marker + Vector2(x, 5), Color(INK, 0.35))
 	for y in HEAD.size():
 		for x in HEAD[y].length():
 			var ch: String = HEAD[y][x]

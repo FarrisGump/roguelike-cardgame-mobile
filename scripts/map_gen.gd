@@ -48,7 +48,7 @@ static func generate(seed_value: int, floor_index: int) -> Dictionary:
 	var cells := grid.keys()
 	cells.sort_custom(func(a, b): return a.x < b.x or (a.x == b.x and a.y < b.y))
 	for cell in cells:
-		var jitter := Vector2(rng.randf_range(-3.0, 3.0), rng.randf_range(-2.0, 2.0))
+		var jitter := Vector2(rng.randf_range(-1.5, 1.5), rng.randf_range(-2.0, 2.0))
 		index[cell] = nodes.size()
 		nodes.append({"id": nodes.size(), "row": cell.x, "col": cell.y, "type": "fight",
 			"jitter": jitter, "next": [], "prev": []})
