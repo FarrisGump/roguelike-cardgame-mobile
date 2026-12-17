@@ -115,6 +115,12 @@ func _on_room_tapped(id: int, reachable: bool) -> void:
 func _on_arrived(id: int) -> void:
 	_pending = id
 	var n: Dictionary = Run.map.nodes[id]
+	if n.type == "fight":
+		# the real card battle (scenes/fight.tscn); it returns to the map when done
+		Settings.buzz(30)
+		Run.save()
+		Transition.change_scene("res://scenes/fight.tscn")
+		return
 	Settings.buzz(30)
 	_open_room(n.type)
 
