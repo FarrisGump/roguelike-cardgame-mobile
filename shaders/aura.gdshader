@@ -20,11 +20,11 @@ float ellipse(vec2 p, vec2 c, vec2 r) {
 	return (length((p - c) / r) - 1.0) * min(r.x, r.y);
 }
 float body(vec2 p) {
-	float head = ellipse(p, vec2(33.5, 16.0), vec2(14.5, 13.5));
-	float torso = ellipse(p, vec2(31.5, 41.0), vec2(9.0, 10.0));
-	float legs = ellipse(p, vec2(31.5, 54.0), vec2(19.0, 6.5));
+	float head = ellipse(p, vec2(31.5, 20.0), vec2(14.0, 15.0));
+	float torso = ellipse(p, vec2(32.0, 45.0), vec2(9.5, 9.0));
+	float legs = ellipse(p, vec2(31.5, 55.0), vec2(15.5, 4.5));
 	float body = min(head, min(torso, legs));
-	if (awaken > 0.5) {
+	if (awaken > 2.0) {   // power stance arms: the stance was dropped, he stays seated
 		float arm_l = ellipse(p, vec2(16.0, 22.0), vec2(5.0, 11.0));
 		float arm_r = ellipse(p, vec2(48.0, 22.0), vec2(5.0, 11.0));
 		body = min(body, min(arm_l, arm_r));
