@@ -6,6 +6,7 @@ shader_type canvas_item;
 uniform sampler2D screen_tex : hint_screen_texture, filter_nearest;
 uniform float progress : hint_range(0.0, 1.0) = 0.0;
 uniform float dir = 1.0;
+uniform float side = 1.0;   // which long side sheds smoke: +1 or -1
 uniform float pixel = 6.0;
 uniform vec4 void_col : source_color = vec4(0.106, 0.09, 0.2, 1.0);     // #1b1733
 uniform vec4 ink : source_color = vec4(0.02, 0.016, 0.04, 1.0);         // #05040a
@@ -15,7 +16,7 @@ uniform vec4 edge_glow : source_color = vec4(0.42, 0.38, 0.66, 1.0);    // #6b61
 
 const float HALF_PI = 1.5707963;
 const int STEPS = 48;        // how many past positions of the slab leave smoke
-const float SPAN = 0.6;      // how far back in the turn the tail reaches (progress units)
+const float SPAN = 0.7;      // how far back in the turn the tail reaches (progress units)
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
@@ -67,11 +68,12 @@ void fragment() {
 		if (in_now < pixel * 1.5 / k && spin > 0.02) col = mix(col, edge_glow.rgb, clamp(spin * 4.0, 0.0, 1.0));
 		COLOR = vec4(col, 1.0);
 	} else {
-		// Smoke is shed only by the trailing edges: the half of each side that is moving
-		// away from the air as the screen turns. Once shed it stays put, spreads and
-		// fades, so it streams out behind the screen like a tail.
+		// Smoke is shed by one flat side only (the long side picked by `side`), along its
+		// length and fading out before the corners. Once shed it stays put, spreads and
+		// fades, so it streams out behind that side like a tail.
 		float t = TIME;
 		float dens = 0.0;
+		bool long_x = half_res.x > half_res.y;   // long sides run along x
 		for (int i = 1; i <= STEPS; i++) {
 			float age = float(i) / float(STEPS) * SPAN;
 			float s = progress - age;
@@ -82,14 +84,13 @@ void fragment() {
 						  fbm(P / 60.0 + vec2(5.2 - t * 0.7, age * 7.0))) - 0.5;
 			vec2 pp = P + j * (24.0 + age * 160.0);
 			vec2 q2 = to_slab(pp, pth, pk);
-			float dist = abs(inside(q2, half_res)) * pk;          // px from the edge
-			vec2 qb = clamp(q2, -half_res, half_res);             // nearest edge point
-			vec2 nrm = (half_res.x - abs(qb.x) < half_res.y - abs(qb.y)) ? vec2(sign(qb.x), 0.0) : vec2(0.0, sign(qb.y));
-			vec2 vel = dir * vec2(-qb.y, qb.x);                   // how that edge point moves
-			float trailing = clamp(-dot(normalize(vel + 1e-4), nrm) * 3.0, 0.0, 1.0);
-			float band = 22.0 + age * 140.0;
-			float life = pow(1.0 - age / SPAN, 0.6);
-			dens = max(dens, life * trailing * (1.0 - dist / band));
+			// across = distance from the chosen side, along = position along it (0 middle, 1 corner)
+			float across = long_x ? (q2.y - side * half_res.y) * side : (q2.x - side * half_res.x) * side;
+			float along = long_x ? abs(q2.x) / half_res.x : abs(q2.y) / half_res.y;
+			float band = 30.0 + age * 230.0;
+			float taper = 1.0 - smoothstep(0.55, 0.85, along);      // no smoke at the corners
+			float life = pow(1.0 - age / SPAN, 0.4);
+			dens = max(dens, life * taper * (1.0 - abs(across * pk) / band));
 		}
 		// the tails die away as the slab settles
 		dens *= 1.0 - smoothstep(0.85, 1.0, progress);
