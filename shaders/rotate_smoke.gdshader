@@ -28,24 +28,16 @@ float fbm(vec2 p) {
 	return v;
 }
 
-// Spin curve: heavy start (inertia), fast middle, a small overshoot, then it settles.
+// Spin curve: a steady, smooth turn with no bounce.
 float turn(float s) {
 	s = clamp(s, 0.0, 1.0);
-	if (s < 0.72) {
-		float v = s / 0.72;
-		return 1.07 * v * v * (3.0 - 2.0 * v);
-	}
-	float v = (s - 0.72) / 0.28;
-	return 1.0 + 0.07 * cos(v * 4.712389) * (1.0 - v);
+	return s * s * (3.0 - 2.0 * s);
 }
 float angle_at(float s) { return -dir * HALF_PI * (1.0 - turn(s)); }
-// Shrink while sideways so the whole slab fits the window, and lift it off (smaller)
-// mid-turn so its corners and their smoke tails sweep through open space.
+// Only shrinks as much as it must for the whole screen to fit the window while turned.
 float scale_at(float s, vec2 res) {
 	float m = min(res.x, res.y) / max(res.x, res.y);
-	float fit = mix(1.0, m, abs(sin(angle_at(s))));
-	float lift = 1.0 - 0.32 * sin(3.1415927 * clamp(turn(s), 0.0, 1.0));
-	return fit * lift;
+	return mix(1.0, m, abs(sin(angle_at(s))));
 }
 vec2 to_slab(vec2 p, float th, float k) {
 	float c = cos(th); float s = sin(th);
@@ -75,9 +67,9 @@ void fragment() {
 		if (in_now < pixel * 1.5 / k && spin > 0.02) col = mix(col, edge_glow.rgb, clamp(spin * 4.0, 0.0, 1.0));
 		COLOR = vec4(col, 1.0);
 	} else {
-		// Each corner of the slab sheds smoke as it sweeps, so every trailing corner
-		// drags a tail along its arc. Older smoke stays where it was shed, spreading
-		// wider and breaking up until it fades.
+		// Smoke is shed only by the trailing edges: the half of each side that is moving
+		// away from the air as the screen turns. Once shed it stays put, spreads and
+		// fades, so it streams out behind the screen like a tail.
 		float t = TIME;
 		float dens = 0.0;
 		for (int i = 1; i <= STEPS; i++) {
@@ -88,15 +80,16 @@ void fragment() {
 			float pk = scale_at(s, res);
 			vec2 j = vec2(fbm(P / 60.0 + vec2(age * 7.0, t * 0.9)),
 						  fbm(P / 60.0 + vec2(5.2 - t * 0.7, age * 7.0))) - 0.5;
-			vec2 pp = P + j * (40.0 + age * 200.0);
+			vec2 pp = P + j * (24.0 + age * 160.0);
 			vec2 q2 = to_slab(pp, pth, pk);
-			float dc = length(abs(q2) - half_res) * pk;           // px to nearest corner
-			float de = max(-inside(q2, half_res), 0.0) * pk;      // px outside the edge
-			float rad = 34.0 + age * 170.0;
-			float life = pow(1.0 - age / SPAN, 0.5);
-			float corner = 1.0 - dc / rad;
-			float edge = (0.45 - de / (18.0 + age * 90.0)) * step(0.0, inside(q2, half_res) + 18.0 + age * 90.0);
-			dens = max(dens, life * max(corner, edge * 0.35));
+			float dist = abs(inside(q2, half_res)) * pk;          // px from the edge
+			vec2 qb = clamp(q2, -half_res, half_res);             // nearest edge point
+			vec2 nrm = (half_res.x - abs(qb.x) < half_res.y - abs(qb.y)) ? vec2(sign(qb.x), 0.0) : vec2(0.0, sign(qb.y));
+			vec2 vel = dir * vec2(-qb.y, qb.x);                   // how that edge point moves
+			float trailing = clamp(-dot(normalize(vel + 1e-4), nrm) * 3.0, 0.0, 1.0);
+			float band = 22.0 + age * 140.0;
+			float life = pow(1.0 - age / SPAN, 0.6);
+			dens = max(dens, life * trailing * (1.0 - dist / band));
 		}
 		// the tails die away as the slab settles
 		dens *= 1.0 - smoothstep(0.85, 1.0, progress);

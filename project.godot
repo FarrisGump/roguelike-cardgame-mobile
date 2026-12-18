@@ -5,8 +5,8 @@ config_version=5
 
 config/dev_menu=true
 
-config/name="Roguelike Card Game v0.8"
-config/version="0.8"
+config/name="Roguelike Card Game v0.9"
+config/version="0.9"
 config/description="Meditative main screen"
 run/main_scene="res://scenes/main_menu.tscn"
 config/features=PackedStringArray("4.6", "GL Compatibility")
