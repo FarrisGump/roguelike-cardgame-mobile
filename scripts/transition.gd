@@ -5,7 +5,7 @@ extends CanvasLayer
 ##   Transition.change_scene(path) cover, swap scene, reveal
 ## When the window flips between portrait and landscape, the screen only rotates into
 ## place, the way the phone turned (read from the accelerometer), and black smoke trails
-## off the phone's bottom edge, opposite to the turn (shaders/rotate_smoke).
+## off the bottom edge of the turning screen, attached to it, opposite to the turn (shaders/rotate_smoke).
 ## Under reduced motion it falls back to the old clock-hand smoke sweep.
 
 signal orientation_changed(landscape: bool)
@@ -19,6 +19,8 @@ var _spin_mat: ShaderMaterial
 var _spinning := 0      # bumped per flip so a newer flip cancels an older one
 ## Length of the spin in seconds.
 const SPIN_TIME := 1.1
+## Extra time (as a share of the turn) for the smoke to clear after the screen settles.
+const SMOKE_CLEAR := 0.45
 var _land_sign := 1.0     # which way the phone tipped when it last went landscape
 ## Flip this if the sweep turns the wrong way on a device.
 const ACCEL_SIGN := 1.0
@@ -119,7 +121,7 @@ func _spin(dir: float) -> void:
 	if me != _spinning:
 		return
 	var tw := create_tween()
-	tw.tween_method(func(v: float): _spin_mat.set_shader_parameter("progress", v), 0.0, 1.0, SPIN_TIME)
+	tw.tween_method(func(v: float): _spin_mat.set_shader_parameter("progress", v), 0.0, 1.0 + SMOKE_CLEAR, SPIN_TIME * (1.0 + SMOKE_CLEAR))
 	await tw.finished
 	if me == _spinning:
 		_spin_rect.visible = false

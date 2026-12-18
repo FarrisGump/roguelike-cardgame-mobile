@@ -1,8 +1,9 @@
 shader_type canvas_item;
 // Orientation flip: the screen only rotates into place (no scaling, no other motion),
 // turning the same way the phone turned, and black pixel smoke trails off the phone's
-// bottom edge (drawn over the screen, since that edge is just outside the window),
-// streaming the opposite way to the turn.
+// bottom edge. The smoke is attached to the rotating screen and turns with it,
+// streaming along that edge the opposite way to the turn. progress runs past 1 so the
+// last smoke can clear after the turn ends.
 // progress 0 = still turned sideways, 1 = settled. dir +1 = turns clockwise on screen.
 // The smoke is snapped to the game's 6px pixel grid; the screen keeps full resolution.
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear;
@@ -18,7 +19,7 @@ const float HALF_PI = 1.5707963;
 const int STEPS = 40;        // smoke puffs sampled along each tail
 const float SPAN = 0.55;     // how long smoke lives (progress units)
 const float FLOW = 1100.0;   // px per turn the smoke streams along the edge
-const float SPREAD = 420.0;  // px per turn it drifts in from the edge
+const float SPREAD = 700.0;  // px per turn it drifts in from the edge
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
@@ -47,9 +48,9 @@ float inside(vec2 q, vec2 half_res) {
 	return min(d.x, d.y);
 }
 
-// Black smoke drawn over the screen. It pours off the window edge where the phone's
-// bottom is, and streams along that edge the opposite way to the turn, spreading inward
-// and breaking up. Returns how far past the visibility threshold the smoke is (<0 = none).
+// Black smoke attached to the rotating screen. It pours off the screen's bottom edge
+// (the phone's bottom), streams along that edge the opposite way to the turn, spreads
+// inward and breaks up. P is in the screen's own (rotating) frame. Returns how far past the visibility threshold the smoke is (<0 = none).
 float smoke_at(vec2 P, vec2 half_res, vec2 cell) {
 	bool land = half_res.x > half_res.y;
 	// w = px in from the bottom edge, u = position along it (+ = the way smoke flows)
@@ -62,7 +63,7 @@ float smoke_at(vec2 P, vec2 half_res, vec2 cell) {
 		float age = float(i) / float(STEPS) * SPAN;
 		float s = progress - age;
 		if (s < 0.0) break;
-		float rate = 6.0 * s * (1.0 - s) / 1.5;              // more smoke while it turns fast
+		float rate = max(6.0 * s * (1.0 - s) / 1.5, 0.0);    // more smoke while it turns fast, none once settled
 		vec2 j = vec2(fbm(P / 50.0 + vec2(age * 6.0, t * 0.9)),
 					  fbm(P / 50.0 + vec2(5.2 - t * 0.7, age * 6.0))) - 0.5;
 		float u0 = u - age * FLOW + j.x * (20.0 + age * 160.0);
@@ -72,7 +73,6 @@ float smoke_at(vec2 P, vec2 half_res, vec2 cell) {
 		float life = pow(1.0 - age / SPAN, 0.5);
 		dens = max(dens, rate * life * taper * (1.0 - abs(w0) / band));
 	}
-	dens *= 1.0 - smoothstep(0.8, 1.0, progress);
 	float n = fbm(cell / 6.0 + vec2(t * 1.4, -t * 0.8));
 	return dens - (n * 0.35 + 0.08);
 }
@@ -87,10 +87,11 @@ void fragment() {
 	vec2 res = 1.0 / SCREEN_PIXEL_SIZE;
 	vec2 half_res = res * 0.5;
 	float th = angle_at(progress);
-	vec2 cell = floor(SCREEN_UV * res / pixel);
-	vec2 P = (cell + 0.5) * pixel - half_res;       // smoke is on the 6px pixel grid
 	// the screen itself: only rotated, at full size and full resolution
 	vec2 q = to_slab(SCREEN_UV * res - half_res, th);
 	vec3 col = inside(q, half_res) > 0.0 ? texture(screen_tex, q / res + 0.5).rgb : void_col.rgb;
-	COLOR = vec4(smoke_col(smoke_at(P, half_res, cell), col), 1.0);
+	// the smoke lives on the rotating screen (its own 6px grid turns with it)
+	vec2 cell = floor((q + half_res) / pixel);
+	vec2 Ps = (cell + 0.5) * pixel - half_res;
+	COLOR = vec4(smoke_col(smoke_at(Ps, half_res, cell), col), 1.0);
 }
