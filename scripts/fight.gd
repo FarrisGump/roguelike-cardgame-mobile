@@ -71,6 +71,9 @@ func _ready() -> void:
 		Run.start(0)     # opened directly: test run as the root class
 	hp = Run.hp
 	max_hp = Run.max_hp
+	Run.in_fight = true      # a saved run resumes into this fight, not past it
+	Run.save()
+	_add_pause_button()
 	en_hp = ENEMY.hp
 	world.enemy_hp = Vector2(en_hp, ENEMY.hp)
 	hand.play_requested.connect(_on_play)
@@ -498,8 +501,31 @@ func _show_result() -> void:
 	result_panel.modulate.a = 0.0
 	create_tween().tween_property(result_panel, "modulate:a", 1.0, 0.3)
 
+## II button, top right: opens the shared pause menu (resume, deck, settings, save & quit).
+func _add_pause_button() -> void:
+	var b := Button.new()
+	b.text = "II"
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", 24)
+	b.custom_minimum_size = Vector2(64, 60)
+	b.anchor_left = 1.0
+	b.anchor_right = 1.0
+	b.offset_left = -84.0
+	b.offset_right = -16.0
+	b.offset_top = 16.0
+	b.offset_bottom = 76.0
+	b.pressed.connect(func(): Sound.chime(1.0, 0.5))
+	b.pressed.connect(open_pause)
+	$UI.add_child(b)
+
+func open_pause() -> void:
+	if not Menus.is_open() and not over:
+		Run.hp = hp
+		Menus.pause_menu()
+
 func _on_continue() -> void:
 	Sound.chime(1.0, 0.8)
+	Run.in_fight = false
 	if hp <= 0:
 		Run.end_run()
 		Transition.change_scene("res://scenes/main_menu.tscn")

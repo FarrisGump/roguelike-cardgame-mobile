@@ -30,6 +30,9 @@ var _room: Control
 func _ready() -> void:
 	if Run.map.is_empty():
 		Run.start(randi() % 7)   # opened directly in the editor: start a test run
+	if Run.in_fight:
+		# the run was saved mid-fight: go straight back into it
+		Transition.change_scene.call_deferred("res://scenes/fight.tscn")
 	$World.gui_input.connect(_on_world_input)
 	map_view.room_tapped.connect(_on_room_tapped)
 	map_view.arrived.connect(_on_arrived)

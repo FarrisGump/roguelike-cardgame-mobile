@@ -36,6 +36,7 @@ var rooms_cleared := 0
 var play_msec := 0              # time spent in this run
 var rng := RandomNumberGenerator.new()
 # --- dev flags (set from the debug menu)
+var in_fight := false          # standing in a fight room (resume into it)
 var god_mode := false
 var free_move := false          # every uncleared room counts as reachable
 var infinite_gold := false
@@ -51,6 +52,7 @@ func start(chakra_class: int, run_seed: int = -1) -> void:
 	relics = []
 	rooms_cleared = 0
 	play_msec = 0
+	in_fight = false
 	rng.seed = seed_value
 	_new_floor()
 	save()
@@ -177,7 +179,7 @@ func save() -> void:
 	f.store_string(JSON.stringify({
 		"class": class_index, "floor": floor_index, "seed": seed_value, "current": current,
 		"visited": visited, "max_hp": max_hp, "hp": hp, "gold": gold, "deck": deck,
-		"relics": relics, "rooms": rooms_cleared, "msec": play_msec,
+		"relics": relics, "rooms": rooms_cleared, "msec": play_msec, "in_fight": in_fight,
 	}))
 
 func load_save() -> bool:
@@ -200,6 +202,7 @@ func load_save() -> bool:
 	deck = data.deck
 	relics = data.relics
 	rooms_cleared = int(data.get("rooms", 0))
+	in_fight = bool(data.get("in_fight", false))
 	play_msec = int(data.get("msec", 0))
 	rng.seed = seed_value + floor_index * 31 + visited.size()
 	changed.emit()
