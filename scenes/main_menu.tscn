@@ -6,7 +6,7 @@
 [ext_resource type="Shader" path="res://shaders/aura.gdshader" id="4"]
 [ext_resource type="Script" path="res://scripts/starfield.gd" id="5"]
 [ext_resource type="Script" path="res://scripts/ripple_rings.gd" id="6"]
-[ext_resource type="Texture2D" path="res://assets/alien_awaken_sheet.png" id="7"]
+[ext_resource type="Texture2D" path="res://assets/alien_meditate3d_sheet.png" id="7"]
 [ext_resource type="Script" path="res://scripts/chakra_point.gd" id="8"]
 [ext_resource type="FontFile" path="res://assets/fonts/PixelifySans.woff2" id="9"]
 [ext_resource type="Script" path="res://scripts/fx.gd" id="10"]
@@ -98,7 +98,7 @@ initial_velocity_max = 9.0
 [node name="Alien" type="Sprite2D" parent="World/SubViewport/Stage"]
 material = SubResource("alien_mat")
 texture = ExtResource("7")
-hframes = 8
+hframes = 16
 
 [node name="ChakraPoint" type="Node2D" parent="World/SubViewport/Stage"]
 position = Vector2(-1, 5)

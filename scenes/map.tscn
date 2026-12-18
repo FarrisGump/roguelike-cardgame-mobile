@@ -120,14 +120,16 @@ horizontal_alignment = 1
 [node name="BossName" type="Label" parent="UI"]
 unique_name_in_owner = true
 layout_mode = 1
-anchors_preset = 10
+anchors_preset = -1
+anchor_left = 0.5
 anchor_right = 1.0
-offset_top = 360.0
-offset_bottom = 394.0
+offset_left = 96.0
+offset_top = 248.0
+offset_right = -8.0
+offset_bottom = 282.0
 grow_horizontal = 2
 theme_override_font_sizes/font_size = 24
 text = "THE FEAR"
-horizontal_alignment = 1
 
 [node name="Hint" type="Label" parent="UI"]
 unique_name_in_owner = true

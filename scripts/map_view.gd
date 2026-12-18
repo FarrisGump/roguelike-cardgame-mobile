@@ -17,10 +17,20 @@ const ICONS := {   # 7x7: x = ink, w = shine, a = type light, d = type dark
 # Break-out icons: drawn bigger than the plate and allowed past its rim.
 # o = top-left offset from the plate centre. g = type base colour.
 const BIG_ICONS := {
+	"rest": {"o": Vector2(-7, -7), "ink": "A", "pal": {"A": Color("1b1733"), "B": Color("ffffff"), "C": Color("b8ffe0"), "D": Color("4fd6a8"), "E": Color("1f6b5c"), "F": Color("c8c4e0"), "G": Color("9d9ac8"), "H": Color("4a477a")},
+		"rows": ["...AA.AAA......", "..ABBACDDAA....", ".AABDAAEEDDA...", "ABBCCBBAEEEAA..", "ABDCCDDAEEAFGA.", ".AABDAAEEAFHHA.", "ACABDAEEAFHHHGA", "ADEAAEEAFHHHHHA", "ADEEEEAAAAAAAAA", ".ADEEABFFFFFFFA", ".ADEAFAFHGGHHHA", "..AAFHHAAFHAAA.", "...AGHHABHHFA..", "....AAGHAAAA...", "......AAA......"]},
+	"treasure": {"o": Vector2(-5, -4), "ink": "A", "pal": {"A": Color("1b1733"), "B": Color("ffffff"), "C": Color("c8864f"), "D": Color("8a522c"), "E": Color("4e2c1c"), "F": Color("fff0b8"), "G": Color("f2c35b"), "H": Color("ffd9a8"), "I": Color("7a4f1f")},
+		"rows": [".AAAAAAAAA.", "ABACCCCCABA", "AADDDDDDDAA", "ACEEEEEEEEA", ".AAAFBGAAA.", "AHCCGAICCCA", "AADDFIIDDAA", "ABAEEEEEABA", ".AAAAAAAAA."]},
+	"fight": {"o": Vector2(-6, -7), "ink": "A", "pal": {"A": Color("1b1733"), "B": Color("c8c4e0"), "C": Color("ffffff"), "D": Color("ffb3c1"), "E": Color("d9577a"), "F": Color("9d9ac8"), "G": Color("6b2042")},
+		"rows": ["...........AA.", ".....AAA..ABCA", "...AADEEAABCFA", "..ADEGGGABCFA.", ".ADGGGGABCFA..", ".AEGAGABCFAA..", "ADGADABCFAGEA.", "AEGADDAFAGGGA.", "AEGGAEDAGGGGA.", ".AAAGADDAGGA..", ".ADDGAAAGGGA..", ".ADDAGGGGGA...", "..AAAEGGAA....", ".....AAA......"]},
+	"event": {"o": Vector2(-7, -7), "ink": "A", "pal": {"A": Color("1b1733"), "B": Color("bfe0ff"), "C": Color("5f9ee8"), "D": Color("ffffff"), "E": Color("24447a")},
+		"rows": ["......AAA......", "....AABCCAA....", "...ABAAAACCA...", "..ABADDDDAECA..", ".ABADBAADDAECA.", ".ACEAAEADBAEEA.", "ABEEEEADBAEEECA", "ACEEEADBAEEEEEA", "ACEEEADBAEEEEEA", ".ACEEEAAEEEEEA.", ".ACEEADDAEEEEA.", "..ACEADBAEEEA..", "...ACEAAEEEA...", "....AACEEAA....", "......AAA......"]},
+	"elite": {"o": Vector2(-6, -6), "ink": "A", "pal": {"A": Color("1b1733"), "B": Color("f2ead8"), "C": Color("b09c86"), "D": Color("ff6ac8"), "E": Color("ffffff")},
+		"rows": ["A...........A", "ABA.......ABA", ".ABA.....ABA.", ".ABBAAAAABBA.", "..ABBBBBBBA..", ".ABBBBBBBBBA.", ".ABAAABAAACA.", ".ABADABADACA.", ".ABBBBBBBBCA.", "..ABBCBCBCA..", "..AEAEAEAEA..", "...AAAAAAA..."]},
 	"shop": {"o": Vector2(-7, -9), "rows": [".......xxx...", "......xgadx..", "......xxxxx..", "......xgdxxx.", "......xxxawgx", "......xgxxxxx", "....xxxxxagdx", "...xawgxxxxxx", "...xxxxxxagdx", ".xxxagdxxxxxx", "xawxxxxxxagdx", "xxxxagdx.xxx.", "xagdxxx......", ".xxx........."]},
 }
 # Plates behind break-out icons are darker so the icon pops.
-const PLATE_FILL := {"shop": Color("b86e2a")}
+const PLATE_FILL := {"shop": Color("b86e2a"), "fight": Color("9c385b"), "elite": Color("8056ab"), "event": Color("3e6cab"), "rest": Color("349b7e"), "treasure": Color("f2c35b")}
 const PLATE_LIGHT := {
 	"fight": Color("ffb3c1"), "elite": Color("e8ccff"), "event": Color("bfe0ff"),
 	"shop": Color("fff0b8"), "rest": Color("b8ffe0"), "treasure": Color("fff0b8"),
@@ -229,8 +239,18 @@ func _draw_room(n: Dictionary, reachable: bool, visited: bool) -> void:
 	var icon: Array = ICONS[n.type]
 	var o := Vector2(-3, -3)
 	if BIG_ICONS.has(n.type):
-		icon = BIG_ICONS[n.type].rows
-		o = BIG_ICONS[n.type].o
+		var big: Dictionary = BIG_ICONS[n.type]
+		icon = big.rows
+		o = big.o
+		if big.has("pal"):
+			# explicit-colour icon (round 5+): dim by fading toward the greyed plate
+			cols = {}
+			for k in big.pal:
+				var pc: Color = big.pal[k]
+				if k == big.ink:
+					cols[k] = ink
+				else:
+					cols[k] = pc if not dim else pc.lerp(fill, 0.55)
 	for y in icon.size():
 		for x in icon[y].length():
 			var ch: String = icon[y][x]

@@ -2,7 +2,8 @@ extends Control
 ## Main flow on one screen, so the alien never leaves the centre:
 ##   MENU      meditating, random chakra aura; tap the sky to re-roll
 ##   SELECT    choose which chakra (class) to awaken; swipe, arrows or the pips
-##   AWAKENING charge-up, flash, the alien rises into a power stance
+##   (Begin Journey plays the third-eye cinematic: push-in, a smoky violet eye opens, dive into the void)
+##   AWAKENING charge-up, flash, the alien levitates in meditation with glowing eyes
 ##   AWAKENED  class confirmed; Begin Ascent starts the run (signal), Back calms him again
 
 var _clock := 0.0   # own clock (not wall time) so animation also works in movie capture
@@ -10,10 +11,15 @@ var _clock := 0.0   # own clock (not wall time) so animation also works in movie
 signal ascent_started(chakra_index: int)
 signal cards_pressed
 
-enum State { MENU, SELECT, AWAKENING, AWAKENED }
+enum State { MENU, CINEMATIC, SELECT, AWAKENING, AWAKENED }
 
 const SPRITE_HALF := Vector2(32, 32)
-const AWAKEN_FRAMES := 8
+const MEDITATE_FRAMES := 16      # assets/alien_meditate3d_sheet.png, smooth-skin 3D render, breathing loop
+const MEDITATE_MS := 140.0
+const EYE_SHEET := preload("res://assets/third_eye_void_sheet.png")   # 76 frames of 120x214, 10 per row
+const EYE_FRAME := Vector2(120, 214)
+const EYE_COLS := 10
+const EYE_DELAYS := [160, 160, 140, 120, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 90, 90, 90, 90, 90, 90, 160, 200, 260, 380, 110, 100, 90, 80, 70, 60, 55, 50, 50, 45, 45, 45, 45, 45, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 90, 120, 160, 220, 300, 500, 700]
 const WORLD_PX := 6.0   # screen pixels per world pixel (SubViewportContainer.stretch_shrink)
 
 @export var stage_height_ratio := 0.43
@@ -64,6 +70,13 @@ var _shake := 0.0
 var _touch_start := Vector2.ZERO
 var _home := {}             # resting positions of UI groups
 var _portrait := {}         # anchors/offsets from the scene, restored in portrait
+var _cine: Control          # third-eye cinematic overlay while it plays
+var _cine_rect: TextureRect
+var _cine_atlas: AtlasTexture
+var _cine_frame := 0
+var _cine_t := 0.0
+var _cine_done: Callable
+var _cine_ending := false
 
 func _ready() -> void:
 	randomize()
@@ -93,6 +106,7 @@ func _ready() -> void:
 	_layout()
 	_apply_settings()
 	set_chakra(Chakras.random_index(), false)
+	_add_version_label()
 
 func _layout() -> void:
 	var size := Vector2(viewport.size)
@@ -136,11 +150,10 @@ func _apply_settings() -> void:
 func _process(delta: float) -> void:
 	_clock += delta
 	var t := _clock
-	# breathing: slow when meditating, a quicker power hum when awakened
-	var breath := sin(t * TAU / lerpf(4.0, 1.6, _awaken))
-	var bob := (-1.0 if breath > 0.3 else 0.0)
-	alien.position = Vector2(0, round(bob - _float))
-	alien.frame = clampi(int(round(_awaken * (AWAKEN_FRAMES - 1))), 0, AWAKEN_FRAMES - 1)
+	# breathing lives in the sheet itself (16-frame loop); quicker when awakened
+	alien.position = Vector2(0, round(-_float))
+	alien.frame = int(t * 1000.0 / (MEDITATE_MS * lerpf(1.0, 0.6, _awaken))) % MEDITATE_FRAMES
+	_cine_step(delta)
 	chakra_point.position = Vector2(Chakras.LIST[chakra_index].point) - SPRITE_HALF + alien.position
 	chakra_point.visible = _awaken < 0.5
 	rings.position.y = rings.ORIGINS.get(rings.style, Vector2(2, -17)).y + alien.position.y
@@ -274,11 +287,15 @@ func _slide(node: Control, offset: Vector2, show: bool, dur := 0.45, delay := 0.
 func go_to_select() -> void:
 	if state != State.MENU:
 		return
-	state = State.SELECT
+	state = State.CINEMATIC
 	Sound.chime(1.0, 1.2)
 	_slide(title_box, Vector2(0, -120), false)
 	_slide(menu_chakra, Vector2(0, 40), false, 0.35)
 	_slide(menu_buttons, Vector2(0, 200), false).finished.connect(func(): menu_ui.visible = false, CONNECT_ONE_SHOT)
+	_play_third_eye(_show_select)   # plays even with reduced motion (one-off story beat); tap to skip
+
+func _show_select() -> void:
+	state = State.SELECT
 	select_ui.visible = true
 	_slide(select_header, Vector2(0, -100), true, 0.5, 0.3)
 	_slide(select_panel, Vector2(0, 260), true, 0.55, 0.35)
@@ -421,6 +438,86 @@ func calm() -> void:
 		_slide(select_header, Vector2(0, -100), true, 0.45)
 		_slide(select_panel, Vector2(0, 260), true, 0.5, 0.05))
 
+
+# ---------------------------------------------------------------- third-eye cinematic
+
+## Full-screen overlay: the camera pushes in on the meditating alien, a smoky violet eye opens on his
+## forehead and we dive through it into the void, which fades to black. Tap to skip.
+func _play_third_eye(done: Callable) -> void:
+	_cine_done = done
+	_cine_frame = 0
+	_cine_t = 0.0
+	_cine_ending = false
+	_cine = Control.new()
+	_cine.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_cine.mouse_filter = Control.MOUSE_FILTER_STOP
+	var bg := ColorRect.new()
+	bg.color = Color("0a0612")
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cine.add_child(bg)
+	_cine_atlas = AtlasTexture.new()
+	_cine_atlas.atlas = EYE_SHEET
+	_cine_rect = TextureRect.new()
+	_cine_rect.texture = _cine_atlas
+	_cine_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_cine_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_cine_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_cine_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_cine_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cine.add_child(_cine_rect)
+	_cine.gui_input.connect(func(e: InputEvent):
+		if (e is InputEventScreenTouch or e is InputEventMouseButton) and e.pressed and _cine_frame > 3:
+			_cine_frame = EYE_DELAYS.size() - 1
+			_cine_t = 0.0
+			_cine_set_frame())
+	add_child(_cine)
+	_cine_set_frame()
+	_cine.modulate.a = 0.0
+	create_tween().tween_property(_cine, "modulate:a", 1.0, 0.35)
+	Sound.chime(0.5, 2.0)
+
+func _cine_set_frame() -> void:
+	var i := _cine_frame
+	_cine_atlas.region = Rect2(Vector2(i % EYE_COLS, i / EYE_COLS) * EYE_FRAME, EYE_FRAME)
+	if i == 39:          # the eye fully open, just before the dive
+		Sound.chime(0.75, 1.6)
+		_kick(0.3)
+	if i == 52:          # through into the void
+		Sound.chime(0.375, 2.5)
+
+func _cine_step(delta: float) -> void:
+	if _cine == null or _cine_ending:
+		return
+	_cine_t += delta * 1000.0
+	while _cine_t >= EYE_DELAYS[_cine_frame]:
+		_cine_t -= EYE_DELAYS[_cine_frame]
+		if _cine_frame >= EYE_DELAYS.size() - 1:
+			_cine_finish()
+			return
+		_cine_frame += 1
+		_cine_set_frame()
+
+func _cine_finish() -> void:
+	_cine_ending = true
+	_cine_done.call()
+	var c := _cine
+	_cine = null
+	var tw := create_tween()
+	tw.tween_property(c, "modulate:a", 0.0, 0.6)
+	tw.tween_callback(c.queue_free)
+
+## Build version in the bottom-right corner, so it's obvious which build is running.
+func _add_version_label() -> void:
+	var l := Label.new()
+	l.text = "v" + str(ProjectSettings.get_setting("application/config/version", "?"))
+	l.add_theme_font_size_override("font_size", 18)
+	l.modulate = Color(1, 1, 1, 0.55)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	l.offset_left = -90; l.offset_top = -34; l.offset_right = -12; l.offset_bottom = -8
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	$UI.add_child(l)
 
 ## A saved run shows CONTINUE above Begin Journey.
 func _add_continue() -> void:
