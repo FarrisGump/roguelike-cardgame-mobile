@@ -106,6 +106,7 @@ func _ready() -> void:
 	_layout()
 	_apply_settings()
 	set_chakra(Chakras.random_index(), false)
+	_add_version_label()
 
 func _layout() -> void:
 	var size := Vector2(viewport.size)
@@ -291,10 +292,7 @@ func go_to_select() -> void:
 	_slide(title_box, Vector2(0, -120), false)
 	_slide(menu_chakra, Vector2(0, 40), false, 0.35)
 	_slide(menu_buttons, Vector2(0, 200), false).finished.connect(func(): menu_ui.visible = false, CONNECT_ONE_SHOT)
-	if Settings.reduced_motion:
-		_show_select()
-	else:
-		_play_third_eye(_show_select)
+	_play_third_eye(_show_select)   # plays even with reduced motion (one-off story beat); tap to skip
 
 func _show_select() -> void:
 	state = State.SELECT
@@ -508,6 +506,18 @@ func _cine_finish() -> void:
 	var tw := create_tween()
 	tw.tween_property(c, "modulate:a", 0.0, 0.6)
 	tw.tween_callback(c.queue_free)
+
+## Build version in the bottom-right corner, so it's obvious which build is running.
+func _add_version_label() -> void:
+	var l := Label.new()
+	l.text = "v" + str(ProjectSettings.get_setting("application/config/version", "?"))
+	l.add_theme_font_size_override("font_size", 18)
+	l.modulate = Color(1, 1, 1, 0.55)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	l.offset_left = -90; l.offset_top = -34; l.offset_right = -12; l.offset_bottom = -8
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	$UI.add_child(l)
 
 ## A saved run shows CONTINUE above Begin Journey.
 func _add_continue() -> void:
