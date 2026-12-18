@@ -1,22 +1,24 @@
 shader_type canvas_item;
-// Orientation flip: the new screen spins into place like a physical slab, and black
-// pixel smoke streams off its trailing corners in curling tails.
-// progress 0 = still turned sideways, 1 = settled. dir +1 = spins clockwise on screen.
-// Everything is snapped to the game's 6px pixel grid.
-uniform sampler2D screen_tex : hint_screen_texture, filter_nearest;
+// Orientation flip: the screen only rotates into place (no scaling, no other motion),
+// turning the same way the phone turned, and black pixel smoke trails off the phone's
+// bottom edge (drawn over the screen, since that edge is just outside the window),
+// streaming the opposite way to the turn.
+// progress 0 = still turned sideways, 1 = settled. dir +1 = turns clockwise on screen.
+// The smoke is snapped to the game's 6px pixel grid; the screen keeps full resolution.
+uniform sampler2D screen_tex : hint_screen_texture, filter_linear;
 uniform float progress : hint_range(0.0, 1.0) = 0.0;
 uniform float dir = 1.0;
-uniform float side = 1.0;   // which long side sheds smoke: +1 or -1
 uniform float pixel = 6.0;
 uniform vec4 void_col : source_color = vec4(0.106, 0.09, 0.2, 1.0);     // #1b1733
 uniform vec4 ink : source_color = vec4(0.02, 0.016, 0.04, 1.0);         // #05040a
 uniform vec4 smoke : source_color = vec4(0.051, 0.047, 0.118, 1.0);     // #0d0c1e
 uniform vec4 rim_light : source_color = vec4(0.235, 0.227, 0.424, 1.0); // #3c3a6c
-uniform vec4 edge_glow : source_color = vec4(0.42, 0.38, 0.66, 1.0);    // #6b61a8
 
 const float HALF_PI = 1.5707963;
-const int STEPS = 48;        // how many past positions of the slab leave smoke
-const float SPAN = 0.7;      // how far back in the turn the tail reaches (progress units)
+const int STEPS = 40;        // smoke puffs sampled along each tail
+const float SPAN = 0.55;     // how long smoke lives (progress units)
+const float FLOW = 1100.0;   // px per turn the smoke streams along the edge
+const float SPREAD = 420.0;  // px per turn it drifts in from the edge
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
@@ -35,74 +37,60 @@ float turn(float s) {
 	return s * s * (3.0 - 2.0 * s);
 }
 float angle_at(float s) { return -dir * HALF_PI * (1.0 - turn(s)); }
-// Only shrinks as much as it must for the whole screen to fit the window while turned.
-float scale_at(float s, vec2 res) {
-	float m = min(res.x, res.y) / max(res.x, res.y);
-	return mix(1.0, m, abs(sin(angle_at(s))));
-}
-vec2 to_slab(vec2 p, float th, float k) {
+vec2 to_slab(vec2 p, float th) {
 	float c = cos(th); float s = sin(th);
-	return vec2(c * p.x + s * p.y, -s * p.x + c * p.y) / k;
+	return vec2(c * p.x + s * p.y, -s * p.x + c * p.y);
 }
-// >0 inside the slab, in pixels from its edge
+// >0 inside the screen, in pixels from its edge
 float inside(vec2 q, vec2 half_res) {
 	vec2 d = half_res - abs(q);
 	return min(d.x, d.y);
 }
 
+// Black smoke drawn over the screen. It pours off the window edge where the phone's
+// bottom is, and streams along that edge the opposite way to the turn, spreading inward
+// and breaking up. Returns how far past the visibility threshold the smoke is (<0 = none).
+float smoke_at(vec2 P, vec2 half_res, vec2 cell) {
+	bool land = half_res.x > half_res.y;
+	// w = px in from the bottom edge, u = position along it (+ = the way smoke flows)
+	float w = land ? dir * P.x + half_res.x : half_res.y - P.y;
+	float u = land ? P.y : dir * P.x;
+	float L = land ? half_res.y : half_res.x;
+	float t = TIME;
+	float dens = 0.0;
+	for (int i = 0; i < STEPS; i++) {
+		float age = float(i) / float(STEPS) * SPAN;
+		float s = progress - age;
+		if (s < 0.0) break;
+		float rate = 6.0 * s * (1.0 - s) / 1.5;              // more smoke while it turns fast
+		vec2 j = vec2(fbm(P / 50.0 + vec2(age * 6.0, t * 0.9)),
+					  fbm(P / 50.0 + vec2(5.2 - t * 0.7, age * 6.0))) - 0.5;
+		float u0 = u - age * FLOW + j.x * (20.0 + age * 160.0);
+		float w0 = w - age * SPREAD + j.y * (16.0 + age * 120.0);
+		float band = 44.0 + age * 230.0;
+		float taper = 1.0 - smoothstep(0.65, 0.95, abs(u0) / L);
+		float life = pow(1.0 - age / SPAN, 0.5);
+		dens = max(dens, rate * life * taper * (1.0 - abs(w0) / band));
+	}
+	dens *= 1.0 - smoothstep(0.8, 1.0, progress);
+	float n = fbm(cell / 6.0 + vec2(t * 1.4, -t * 0.8));
+	return dens - (n * 0.35 + 0.08);
+}
+vec3 smoke_col(float d, vec3 under) {
+	if (d <= 0.0) return under;
+	if (d > 0.22) return ink.rgb;
+	if (d < 0.045) return rim_light.rgb;       // thin lit fringe
+	return smoke.rgb;
+}
+
 void fragment() {
 	vec2 res = 1.0 / SCREEN_PIXEL_SIZE;
-	vec2 cell = floor(SCREEN_UV * res / pixel);
-	vec2 P = (cell + 0.5) * pixel - res * 0.5;       // centred, y down, snapped
 	vec2 half_res = res * 0.5;
-
 	float th = angle_at(progress);
-	float k = scale_at(progress, res);
-	vec2 q = to_slab(P, th, k);
-	float in_now = inside(q, half_res);
-	if (in_now > 0.0) {
-		// the screen itself, rotated. A lit rim on its edge while it turns.
-		vec2 suv = clamp(q / res + 0.5, vec2(0.0), vec2(1.0));
-		vec3 col = texture(screen_tex, suv).rgb;
-		float spin = abs(sin(th));
-		if (in_now < pixel * 1.5 / k && spin > 0.02) col = mix(col, edge_glow.rgb, clamp(spin * 4.0, 0.0, 1.0));
-		COLOR = vec4(col, 1.0);
-	} else {
-		// Smoke is shed by one flat side only (the long side picked by `side`), along its
-		// length and fading out before the corners. Once shed it stays put, spreads and
-		// fades, so it streams out behind that side like a tail.
-		float t = TIME;
-		float dens = 0.0;
-		bool long_x = half_res.x > half_res.y;   // long sides run along x
-		for (int i = 1; i <= STEPS; i++) {
-			float age = float(i) / float(STEPS) * SPAN;
-			float s = progress - age;
-			if (s < 0.0) break;
-			float pth = angle_at(s);
-			float pk = scale_at(s, res);
-			vec2 j = vec2(fbm(P / 60.0 + vec2(age * 7.0, t * 0.9)),
-						  fbm(P / 60.0 + vec2(5.2 - t * 0.7, age * 7.0))) - 0.5;
-			vec2 pp = P + j * (24.0 + age * 160.0);
-			vec2 q2 = to_slab(pp, pth, pk);
-			// across = distance from the chosen side, along = position along it (0 middle, 1 corner)
-			float across = long_x ? (q2.y - side * half_res.y) * side : (q2.x - side * half_res.x) * side;
-			float along = long_x ? abs(q2.x) / half_res.x : abs(q2.y) / half_res.y;
-			float band = 30.0 + age * 230.0;
-			float taper = 1.0 - smoothstep(0.55, 0.85, along);      // no smoke at the corners
-			float life = pow(1.0 - age / SPAN, 0.4);
-			dens = max(dens, life * taper * (1.0 - abs(across * pk) / band));
-		}
-		// the tails die away as the slab settles
-		dens *= 1.0 - smoothstep(0.85, 1.0, progress);
-		float n = fbm(cell / 6.0 + vec2(t * 1.4, -t * 0.8));
-		float d = dens - (n * 0.4 + 0.12);
-		vec3 col = void_col.rgb;
-		if (d > 0.0) {
-			// black smoke with a thin lit fringe
-			col = smoke.rgb;
-			if (d > 0.22) col = ink.rgb;
-			else if (d < 0.045) col = rim_light.rgb;
-		}
-		COLOR = vec4(col, 1.0);
-	}
+	vec2 cell = floor(SCREEN_UV * res / pixel);
+	vec2 P = (cell + 0.5) * pixel - half_res;       // smoke is on the 6px pixel grid
+	// the screen itself: only rotated, at full size and full resolution
+	vec2 q = to_slab(SCREEN_UV * res - half_res, th);
+	vec3 col = inside(q, half_res) > 0.0 ? texture(screen_tex, q / res + 0.5).rgb : void_col.rgb;
+	COLOR = vec4(smoke_col(smoke_at(P, half_res, cell), col), 1.0);
 }

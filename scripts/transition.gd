@@ -3,9 +3,9 @@ extends CanvasLayer
 ##   await Transition.cover()      smoke rolls in until the screen is black
 ##   await Transition.reveal()     smoke clears
 ##   Transition.change_scene(path) cover, swap scene, reveal
-## When the window flips between portrait and landscape, the new screen turns steadily
-## into place, the way the phone turned (read from the accelerometer), and black smoke
-## streams off one flat side only, like a tail (shaders/rotate_smoke).
+## When the window flips between portrait and landscape, the screen only rotates into
+## place, the way the phone turned (read from the accelerometer), and black smoke trails
+## off the phone's bottom edge, opposite to the turn (shaders/rotate_smoke).
 ## Under reduced motion it falls back to the old clock-hand smoke sweep.
 
 signal orientation_changed(landscape: bool)
@@ -107,12 +107,10 @@ func _on_resized() -> void:
 		return
 	await _spin(dir)
 
-## The new layout, still turned sideways, spins into place with a smoke tail.
+## The new layout, still turned sideways, rotates into place with a smoke tail.
 func _spin(dir: float) -> void:
 	_spinning += 1
 	var me := _spinning
-	# hide the re-layout for two frames under the cover smoke
-	_set_progress(1.0)
 	_spin_mat.set_shader_parameter("dir", dir)
 	_spin_mat.set_shader_parameter("progress", 0.0)
 	_spin_rect.visible = true
@@ -120,7 +118,6 @@ func _spin(dir: float) -> void:
 	await get_tree().process_frame
 	if me != _spinning:
 		return
-	_set_progress(0.0)
 	var tw := create_tween()
 	tw.tween_method(func(v: float): _spin_mat.set_shader_parameter("progress", v), 0.0, 1.0, SPIN_TIME)
 	await tw.finished
