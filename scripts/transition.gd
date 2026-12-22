@@ -5,7 +5,8 @@ extends CanvasLayer
 ##   Transition.change_scene(path) cover, swap scene, reveal
 ## When the window flips between portrait and landscape, the screen only rotates into
 ## place, the way the phone turned (read from the accelerometer), and black smoke trails
-## off the bottom edge of the turning screen, attached to it, opposite to the turn (shaders/rotate_smoke).
+## off the bottom of the turning screen onto the background behind it, opposite to the
+## turn (shaders/rotate_smoke).
 ## Under reduced motion it falls back to the old clock-hand smoke sweep.
 
 signal orientation_changed(landscape: bool)
